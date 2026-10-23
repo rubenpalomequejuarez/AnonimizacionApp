@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Visor PDF & Anonimización</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+
+<!-- MODAL REVISIÓN -->
+<div id="modal-revision" class="modal-revision">
+  <div class="contenedor-modal-revision">
+    <div class="encabezado-modal-revision">
+      <h2 class="titulo-modal-revision">Revisión de anonimización</h2>
+      <span id="contador-revision" class="contador-revision"></span>
+    </div>
+    <div class="aviso-revision">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <strong>Lea bien antes de decidir.</strong> Si se equivoca tendrá que empezar desde cero.
+    </div>
+    <p class="texto-detectar-entidad">Se ha detectado la siguiente entidad:</p>
+    <div class="caja-entidad-revision">
+      <span id="etiqueta-tipo-revision" class="etiqueta-tipo-revision"></span>
+      <div id="texto-original-revision" class="texto-original-revision"></div>
+    </div>
+    <p class="texto-reemplazo-revision">Se reemplazará por: <strong id="valor-reemplazo-revision" class="valor-reemplazo-revision"></strong></p>
+    <div class="acciones-revision">
+      <button id="boton-anonimizar-modal" class="boton boton-anonimizar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Anonimizar
+      </button>
+      <button id="boton-dejar" class="boton boton-dejar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        Dejar como está
+      </button>
+      <button id="boton-cancelar" class="boton boton-cancelar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        Cancelar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DICCIONARIO -->
+<div id="modal-diccionario" class="modal-diccionario">
+  <div class="contenedor-modal-diccionario">
+    <div class="encabezado-modal-diccionario">
+      <h2 class="titulo-modal-diccionario">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Diccionario
+      </h2>
+      <button id="cerrar-diccionario" class="boton-cerrar-modal">&times;</button>
+    </div>
+    <ul id="lista-diccionario" class="lista-diccionario"></ul>
+  </div>
+</div>
+
+<!-- MODAL AJUSTES -->
+<div id="modal-ajustes" class="modal-ajustes">
+  <div class="contenedor-modal-ajustes">
+    <div class="encabezado-modal-ajustes">
+      <h2 class="titulo-modal-ajustes">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Ajustes
+      </h2>
+      <button id="cerrar-ajustes" class="boton-cerrar-modal">&times;</button>
+    </div>
+
+    <!-- SECCIÓN: MÉTODOS DE ANONIMIZACIÓN -->
+    <div class="seccion-ajustes">
+      <h3 class="subtitulo-ajustes">Métodos de anonimización</h3>
+      <p class="descripcion-ajustes">Activa uno o varios métodos. Puedes combinarlos.</p>
+
+      <div class="opciones-modo-ajustes">
+
+        <!-- CHECKBOX IA -->
+        <label class="opcion-checkbox opcion-ia">
+          <input type="checkbox" id="check-ia" checked>
+          <span class="contenido-opcion">
+            <span class="titulo-opcion">Anonimización con IA</span>
+            <small class="desc-opcion">Transformers + spaCy (más preciso, recomendado)</small>
+          </span>
+        </label>
+
+        <!-- SUBPANEL: tipos de entidad IA -->
+        <div id="panel-tipos-ia" class="panel-tipos-ia">
+          <p class="desc-tipos">Selecciona qué entidades anonimizar con IA:</p>
+          <div class="grid-tipos">
+            <label class="chip-tipo"><input type="checkbox" data-tipo="NOMBRE" checked> NOMBRE</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="LUGAR" checked> LUGAR</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="ORGANIZACION" checked> ORGANIZACIÓN</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="FECHA" checked> FECHA</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="PROFESION" checked> PROFESIÓN</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="EDAD" checked> EDAD</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="EMAIL" checked> EMAIL</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="TEL" checked> TELÉFONO</label>
+            <label class="chip-tipo"><input type="checkbox" data-tipo="DNI" checked> DNI</label>
+          </div>
+        </div>
+
+        <!-- CHECKBOX REGEX -->
+        <label class="opcion-checkbox opcion-regex">
+          <input type="checkbox" id="check-regex">
+          <span class="contenido-opcion">
+            <span class="titulo-opcion">Anonimización por RegEx</span>
+            <small class="desc-opcion">Expresiones regulares (más rápido, menos preciso)</small>
+          </span>
+        </label>
+
+        <!-- CHECKBOX DICCIONARIO -->
+        <label class="opcion-checkbox opcion-diccionario">
+          <input type="checkbox" id="check-diccionario">
+          <span class="contenido-opcion">
+            <span class="titulo-opcion">Diccionario personalizado</span>
+            <small class="desc-opcion">Anonimiza las palabras guardadas en tu diccionario</small>
+          </span>
+        </label>
+
+        <!-- CHECKBOX PRESIDIO -->
+        <label class="opcion-checkbox opcion-presidio">
+          <input type="checkbox" id="check-presidio">
+          <span class="contenido-opcion">
+            <span class="titulo-opcion">Anonimización con Presidio</span>
+            <small class="desc-opcion">Microsoft Presidio — detección avanzada multilingüe</small>
+          </span>
+        </label>
+
+      </div>
+    </div>
+
+    <!-- SECCIÓN: INFORMACIÓN -->
+    <div class="seccion-ajustes">
+      <h3 class="subtitulo-ajustes">Información</h3>
+      <p class="info-version">Versión 1.0.0</p>
+      <p class="info-creditos">Junta de Andalucía — Herramienta de anonimización</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="encabezado-sitio">
+  <div class="header-marca">
+    <img src="logo-junta.png" alt="Junta de Andalucía" class="logo-header" />
+    <div class="header-titulo-bloque">
+      <span class="header-subtitulo">Consejería de Transformación Digital</span>
+      <h1>Visor PDF & Anonimización</h1>
+    </div>
+  </div>
+
+  <nav class="navegacion-acciones">
+    <button id="boton-cargar" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Abrir PDF
+    </button>
+    <button id="boton-anonimizar" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Anonimizar
+    </button>
+    <button id="boton-guardar" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Guardar
+    </button>
+    <button id="boton-imprimir" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Imprimir
+    </button>
+    <button id="boton-reiniciar" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.49"/></svg>
+      Reiniciar
+    </button>
+    <button id="boton-diccionario" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Diccionario
+    </button>
+    <button id="boton-tema" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      Modo oscuro
+    </button>
+    <button id="boton-ajustes" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Ajustes
+    </button>
+  </nav>
+</header>
+
+<main class="contenido">
+  <section class="contenedor-visor">
+
+    <div class="seccion-pdf">
+      <details class="ayuda-acordeon">
+        <summary>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          ¿Cómo añadir palabras al diccionario?
+        </summary>
+        <div class="ayuda-contenido">
+          <ol>
+            <li><strong>Selecciona</strong> la palabra o frase que quieras censurar siempre.</li>
+            <li>Haz <strong>clic derecho</strong> sobre la selección.</li>
+            <li>Elige <strong>Añadir al diccionario</strong>.</li>
+            <li>La próxima vez que anonimices, esa palabra se censurará automáticamente.</li>
+          </ol>
+        </div>
+      </details>
+
+      <div class="contenedor-pdf">
+        <canvas id="lienzo-pdf" class="lienzo-pdf"></canvas>
+        <div id="capa-texto" class="capa-texto"></div>
+      </div>
+
+      <div class="navegacion-pdf">
+        <button id="boton-anterior" class="boton boton-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="info-pagina">0 / 0</span>
+        <button id="boton-siguiente" class="boton boton-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-lateral">
+      <details class="ayuda-acordeon ayuda-verde">
+        <summary>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          ¿Cómo quitar la anonimización?
+        </summary>
+        <div class="ayuda-contenido">
+          <ol>
+            <li>En el panel derecho, <strong>selecciona</strong> una etiqueta como <code>[NOMBRE]</code> o <code>[DIRECCION]</code>.</li>
+            <li>Haz <strong>clic derecho</strong> sobre la selección.</li>
+            <li>Elige <strong>Quitar anonimización</strong>.</li>
+            <li>El texto original se repondrá automáticamente.</li>
+          </ol>
+          <p class="ayuda-nota">Gestiona el diccionario completo desde el botón <strong>Diccionario</strong> en la barra superior.</p>
+        </div>
+      </details>
+
+      <div class="caja-panel">
+        <input id="entrada-busqueda" class="entrada-busqueda" placeholder="Buscar texto..." />
+      </div>
+
+      <div id="leyenda-metodos" class="leyenda-metodos oculta">
+        <span class="leyenda-titulo">Leyenda:</span>
+        <span id="leyenda-ia" class="leyenda-item" style="display:none;">
+          <span class="leyenda-punto leyenda-punto-ia"></span> IA
+        </span>
+        <span id="leyenda-regex" class="leyenda-item" style="display:none;">
+          <span class="leyenda-punto leyenda-punto-regex"></span> RegEx
+        </span>
+        <span id="leyenda-dic" class="leyenda-item" style="display:none;">
+          <span class="leyenda-punto leyenda-punto-dic"></span> Diccionario
+        </span>
+        <span id="leyenda-presidio" class="leyenda-item" style="display:none;">
+          <span class="leyenda-punto leyenda-punto-presidio"></span> Presidio
+        </span>
+      </div>
+
+      <div class="caja-panel caja-texto">
+        <div id="textoSalida" contenteditable="true"></div>
+      </div>
+
+      <div class="navegacion-pdf">
+        <button id="boton-anterior-derecho" class="boton boton-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span id="info-pagina-derecha">0 / 0</span>
+        <button id="boton-siguiente-derecho" class="boton boton-nav">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<input type="file" id="entrada-archivo" accept="application/pdf" hidden />
+</body>
+</html> 

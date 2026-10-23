@@ -1,0 +1,994 @@
+/* ============================================================
+   VARIABLES Y RESET
+   ============================================================ */
+
+:root {
+  --verde-ja:       #087021;
+  --verde-ja-oscuro: #065718;
+  --verde-ja-claro:  #e8f5eb;
+  --verde-ja-medio:  #c8e6cc;
+  --gris-claro:  #f5f0e8;
+  --gris-borde:  #d8e0d9;
+  --gris-texto:  #4a5568;
+  --negro:       #1a1a1a;
+  --fondo:       #ffffff;
+  --texto:       #1a1a1a;
+  --borde:       #d8e0d9;
+  --fuente:      'Source Sans 3', 'Segoe UI', sans-serif;
+  --radio:       6px;
+  --sombra:      0 1px 4px rgba(0,0,0,0.08), 0 2px 12px rgba(0,0,0,0.06);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--fuente);
+  background: var(--gris-claro);
+  color: var(--texto);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+
+.encabezado-sitio {
+  background: var(--verde-ja);
+  padding: 0 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 60px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.logo-header {
+  height: 42px;
+  width: auto;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
+.header-titulo-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.header-subtitulo {
+  font-size: 10px;
+  color: rgba(255,255,255,0.7);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.encabezado-sitio h1 {
+  font-size: 15px;
+  font-weight: 700;
+  color: white;
+  white-space: nowrap;
+}
+
+
+/* ============================================================
+   BOTONES
+   ============================================================ */
+
+.navegacion-acciones {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255,255,255,0.15);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.25);
+  padding: 6px 11px;
+  border-radius: var(--radio);
+  cursor: pointer;
+  font-family: var(--fuente);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+
+.boton:hover {
+  background: rgba(255,255,255,0.28);
+  border-color: rgba(255,255,255,0.45);
+}
+
+.boton svg { flex-shrink: 0; }
+
+.boton-nav {
+  background: var(--verde-ja);
+  border: 1px solid var(--verde-ja-oscuro);
+  color: white;
+  padding: 6px 10px;
+}
+
+.boton-nav:hover { background: var(--verde-ja-oscuro); }
+
+
+/* ============================================================
+   LAYOUT PRINCIPAL
+   ============================================================ */
+
+.contenido {
+  padding: 1rem 1.5rem;
+  display: flex;
+  justify-content: center;
+}
+
+.contenedor-visor {
+  display: flex;
+  gap: 16px;
+  width: 100%;
+  max-width: 1600px;
+  height: calc(100vh - 60px - 2rem);
+}
+
+
+/* ============================================================
+   PANEL PDF (izquierdo)
+   ============================================================ */
+
+.seccion-pdf {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.contenedor-pdf {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.lienzo-pdf { display: none; }
+
+.capa-texto {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 20px;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: var(--negro);
+  font-family: var(--fuente);
+  font-size: 13.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.navegacion-pdf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.navegacion-pdf span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-texto);
+  min-width: 50px;
+  text-align: center;
+}
+
+
+/* ============================================================
+   PANEL LATERAL (derecho)
+   ============================================================ */
+
+.panel-lateral {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.caja-panel {
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 10px 14px;
+}
+
+.caja-texto {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+}
+
+#textoSalida {
+  user-select: text;
+  white-space: pre-wrap;
+  padding: 20px;
+  min-height: 100%;
+  color: var(--negro);
+  font-size: 13.5px;
+  line-height: 1.7;
+  outline: none;
+}
+
+.entrada-busqueda {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-family: var(--fuente);
+  font-size: 13px;
+  color: var(--negro);
+  background: var(--gris-claro);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.entrada-busqueda:focus {
+  outline: none;
+  border-color: var(--verde-ja);
+  box-shadow: 0 0 0 3px rgba(8,112,33,0.12);
+}
+
+
+/* ============================================================
+   ACORDEONES DE AYUDA
+   ============================================================ */
+
+.ayuda-acordeon {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radio);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ayuda-verde {
+  background: var(--verde-ja-claro);
+  border-color: var(--verde-ja-medio);
+}
+
+.ayuda-acordeon summary {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e40af;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.ayuda-verde summary { color: var(--verde-ja); }
+.ayuda-acordeon summary::-webkit-details-marker { display: none; }
+.ayuda-acordeon summary::after { content: '▾'; margin-left: auto; transition: transform 0.2s; font-size: 11px; }
+.ayuda-acordeon[open] summary::after { transform: rotate(-180deg); }
+
+.ayuda-contenido {
+  padding: 0 14px 12px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.6;
+}
+
+.ayuda-contenido ol { margin: 4px 0 4px 16px; padding: 0; }
+.ayuda-contenido ol li { margin-bottom: 3px; }
+
+.ayuda-contenido code {
+  background: #e0e7ff;
+  color: #3730a3;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.ayuda-nota {
+  background: #fef9c3;
+  border-left: 3px solid #fbbf24;
+  padding: 5px 10px;
+  border-radius: 0 4px 4px 0;
+  margin: 6px 0 0;
+  color: #78350f;
+  font-size: 12px;
+}
+
+
+/* ============================================================
+   TEXTO RESTAURADO (al quitar anonimización)
+   ============================================================ */
+
+.texto-restaurado {
+  background: #dcfce7;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+
+/* ============================================================
+   RESALTADO DE BÚSQUEDA
+   ============================================================ */
+
+.resaltado {
+  background: #ffc107;
+  color: #111;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+
+/* ============================================================
+   MENÚ CONTEXTUAL
+   ============================================================ */
+
+.menu-contextual-anonimizacion {
+  position: fixed;
+  z-index: 9999;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  min-width: 200px;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.menu-contextual-anonimizacion .menu-contextual-opcion {
+  padding: 10px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.15s;
+}
+
+.menu-contextual-anonimizacion .menu-contextual-opcion:hover {
+  background: #f0f4ff;
+}
+
+.menu-contextual {
+  display: none;
+  position: fixed;
+  z-index: 9999;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  min-width: 210px;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.menu-contextual-opcion {
+  padding: 10px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menu-contextual-opcion.hover { background: #f5f7fa; }
+
+.menu-contextual-separador {
+  height: 1px;
+  background: #f0f0f0;
+}
+
+
+/* ============================================================
+   MENÚ GUARDAR (desplegable del botón Guardar)
+   ============================================================ */
+
+.menu-guardar {
+  position: fixed;
+  z-index: 9999;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  min-width: 180px;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+.menu-guardar-opcion {
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.menu-guardar-opcion.hover { background: #f5f7fa; }
+
+.menu-guardar-separador {
+  height: 1px;
+  background: #f0f0f0;
+}
+
+
+/* ============================================================
+   MODO OSCURO
+   ============================================================ */
+
+body.oscuro {
+  background: #c8c8c8;
+  color: #1a1a1a;
+  --negro: #1a1a1a;
+  --borde: #aaaaaa;
+}
+
+body.oscuro .contenedor-pdf,
+body.oscuro .caja-panel,
+body.oscuro .caja-texto { background: #d8d8d8; border-color: #aaaaaa; }
+
+body.oscuro .capa-texto,
+body.oscuro #textoSalida { color: #1a1a1a; background: #d8d8d8; }
+
+body.oscuro .entrada-busqueda { background: #c8c8c8; color: #1a1a1a; border-color: #aaaaaa; }
+body.oscuro .navegacion-pdf span { color: #444444; }
+body.oscuro .ayuda-acordeon { background: #d0d8e8; border-color: #a0b0c8; }
+body.oscuro .ayuda-verde { background: #c8e0cc; border-color: #90b898; }
+body.oscuro .ayuda-acordeon summary { color: #1e40af; }
+body.oscuro .ayuda-verde summary { color: #166534; }
+body.oscuro .ayuda-contenido { color: #222222; }
+body.oscuro .ayuda-contenido code { background: #c0ccf0; color: #1e2a6e; }
+body.oscuro .ayuda-nota { background: #fef3c7; border-color: #d97706; color: #78350f; }
+body.oscuro .leyenda-metodos { background: #d8d8d8; border-color: #aaaaaa; }
+
+
+/* ============================================================
+   MODALES — BASE
+   ============================================================ */
+
+.modal-revision,
+.modal-diccionario,
+.modal-ajustes {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+
+/* ============================================================
+   MODAL REVISIÓN
+   ============================================================ */
+
+.contenedor-modal-revision {
+  background: white;
+  width: 480px;
+  border-radius: 10px;
+  padding: 28px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+
+body.oscuro .contenedor-modal-revision { background: #1e293b; }
+
+.encabezado-modal-revision {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.titulo-modal-revision {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--negro);
+}
+
+.contador-revision {
+  font-size: 12px;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+body.oscuro .contador-revision { background: #334155; color: #cbd5e1; }
+
+.aviso-revision {
+  background: #fefce8;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 12.5px;
+  color: #92400e;
+  line-height: 1.5;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+body.oscuro .aviso-revision { background: #422006; border-color: #d97706; color: #fcd34d; }
+
+.texto-detectar-entidad { font-size: 12.5px; color: #475569; margin-bottom: 8px; }
+body.oscuro .texto-detectar-entidad { color: #cbd5e1; }
+
+.caja-entidad-revision {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+body.oscuro .caja-entidad-revision { background: #0f172a; border-color: #334155; }
+
+.etiqueta-tipo-revision {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--verde-ja-claro);
+  color: var(--verde-ja);
+  display: inline-block;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+body.oscuro .etiqueta-tipo-revision { background: #14532d; color: #86efac; }
+
+.texto-original-revision { font-size: 1.3rem; font-weight: 700; color: var(--negro); }
+body.oscuro .texto-original-revision { color: #f1f5f9; }
+
+.texto-reemplazo-revision { font-size: 12.5px; color: #64748b; margin-bottom: 18px; }
+body.oscuro .texto-reemplazo-revision { color: #94a3b8; }
+
+.valor-reemplazo-revision { color: var(--verde-ja); font-weight: 700; }
+
+.acciones-revision { display: flex; gap: 8px; }
+
+.boton-anonimizar { flex: 1; background: var(--verde-ja)  !important; border-color: var(--verde-ja-oscuro) !important; color: white !important; }
+.boton-anonimizar:hover { background: var(--verde-ja-oscuro) !important; }
+.boton-dejar      { flex: 1; background: #64748b !important; border-color: #475569 !important; color: white !important; }
+.boton-dejar:hover { background: #475569 !important; }
+.boton-cancelar   { flex: 1; background: #dc2626 !important; border-color: #b91c1c !important; color: white !important; }
+.boton-cancelar:hover { background: #b91c1c !important; }
+
+
+/* ============================================================
+   MODAL DICCIONARIO
+   ============================================================ */
+
+.contenedor-modal-diccionario {
+  background: white;
+  width: 420px;
+  max-height: 80vh;
+  overflow: auto;
+  border-radius: 10px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+
+body.oscuro .contenedor-modal-diccionario { background: #1e293b; }
+
+.encabezado-modal-diccionario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.titulo-modal-diccionario {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--negro);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.oscuro .titulo-modal-diccionario { color: #e2e8f0; }
+
+.lista-diccionario { list-style: none; }
+.lista-diccionario li { color: var(--texto); border-bottom: 1px solid var(--borde); }
+
+/* Elementos generados por JS */
+.diccionario-vacio {
+  padding: 8px 0;
+  color: #64748b;
+}
+
+.diccionario-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.diccionario-boton-eliminar {
+  background: none;
+  border: none;
+  color: red;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+
+/* ============================================================
+   MODAL AJUSTES
+   ============================================================ */
+
+.contenedor-modal-ajustes {
+  background: white;
+  width: 520px;
+  max-width: 92%;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 10px;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+
+body.oscuro .contenedor-modal-ajustes { background: #1e293b; }
+
+.encabezado-modal-ajustes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--verde-ja-claro);
+}
+
+body.oscuro .encabezado-modal-ajustes { border-bottom-color: #14532d; }
+
+.titulo-modal-ajustes {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--negro);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.oscuro .titulo-modal-ajustes { color: #e2e8f0; }
+.titulo-modal-ajustes svg { color: var(--verde-ja); }
+
+.boton-cerrar-modal {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  color: #94a3b8;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.boton-cerrar-modal:hover { background: #f1f5f9; color: var(--negro); }
+body.oscuro .boton-cerrar-modal:hover { background: #334155; color: #e2e8f0; }
+
+.seccion-ajustes { margin-bottom: 24px; }
+.seccion-ajustes:last-child { margin-bottom: 0; }
+
+.subtitulo-ajustes {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--verde-ja);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.descripcion-ajustes { font-size: 12.5px; color: #64748b; margin-bottom: 12px; }
+body.oscuro .descripcion-ajustes { color: #94a3b8; }
+
+.info-version  { font-size: 12.5px; color: #64748b; margin: 4px 0; }
+.info-creditos { font-size: 12px;   color: #94a3b8; margin: 4px 0; }
+
+body.oscuro .info-version  { color: #94a3b8; }
+body.oscuro .info-creditos { color: #64748b; }
+
+
+/* ============================================================
+   AJUSTES — CHECKBOXES
+   ============================================================ */
+
+.opciones-modo-ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.opcion-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radio);
+  cursor: pointer;
+  transition: filter 0.15s;
+  margin-bottom: 8px;
+}
+
+.opcion-checkbox:hover { filter: brightness(1.08); }
+
+.opcion-ia {
+  background: #141414;
+  border-color: #444;
+  border-radius: var(--radio) var(--radio) 0 0;
+  margin-bottom: 0;
+}
+.opcion-ia .titulo-opcion { color: #fff; }
+.opcion-ia .desc-opcion   { color: #fff; }
+
+.opcion-regex {
+  background: #757575;
+  border-color: #555;
+  margin-bottom: 8px;
+}
+.opcion-regex .titulo-opcion { color: #fff; }
+.opcion-regex .desc-opcion   { color: #e0e0e0; }
+
+.opcion-diccionario {
+  background: #f5c400;
+  border-color: #c9a100;
+  margin-bottom: 0;
+}
+.opcion-diccionario .titulo-opcion { color: #ffffff; }
+.opcion-diccionario .desc-opcion   { color: #ffffff; }
+
+.opcion-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: #fff;
+}
+
+.contenido-opcion { flex: 1; }
+.titulo-opcion { display: block; font-weight: 600; font-size: 13.5px; margin-bottom: 2px; }
+.desc-opcion   { display: block; font-size: 12px; }
+
+
+/* ============================================================
+   PANEL TIPOS IA
+   ============================================================ */
+
+.panel-tipos-ia {
+  background: #1e1e1e;
+  border: 1px solid #444;
+  border-top: none;
+  border-radius: 0 0 var(--radio) var(--radio);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+
+.panel-tipos-ia.oculto { display: none; }
+
+.desc-tipos {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 10px;
+}
+
+.grid-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.chip-tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #2d2d2d;
+  border: 1px solid #555;
+  border-radius: 20px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ddd;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+  user-select: none;
+}
+
+.chip-tipo:hover { background: #3a3a3a; border-color: #888; }
+
+.chip-tipo input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  accent-color: #aaa;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chip-tipo input:disabled     { cursor: not-allowed; }
+
+.chip-tipo:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.chip-tipo:has(input:checked) {
+  background: #1a1a1a;
+  border-color: #aaa;
+  color: #fff;
+}
+
+.badge-proximamente {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  background: #f59e0b;
+  color: #1a1100;
+  padding: 1px 7px;
+  border-radius: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+
+/* ============================================================
+   ETIQUETAS ANONIMIZADAS EN TEXTO
+   ============================================================ */
+
+.tag-anonimizado {
+  display: inline-block;
+  background: #3a3a3a;
+  color: #e0e0e0;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: 'Courier New', monospace;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  cursor: context-menu;
+}
+
+.tag-ia {
+  background: #000000;
+  color: #fff;
+  border: 1px solid #2b2b2a;
+}
+
+.tag-regex {
+  background: #505152;
+  color: #ffffff;
+  border: 1px solid #505152;
+}
+
+.tag-diccionario {
+  background: #a0960b;
+  color: #fff;
+  border: 1px solid #bdb10a;
+}
+
+.tag-grupo {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.tag-multi {
+  font-size: 10px !important;
+  padding: 0px 4px !important;
+}
+
+
+/* ============================================================
+   LEYENDA DE MÉTODOS
+   ============================================================ */
+
+.leyenda-metodos {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: white;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  flex-shrink: 0;
+  font-size: 11.5px;
+}
+
+.leyenda-titulo {
+  font-weight: 700;
+  color: var(--gris-texto);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+
+.leyenda-punto {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.leyenda-punto-ia    { background: #2b2b2a; border: 1px solid #2b2b2a; }
+.leyenda-punto-regex { background: #505152; border: 1px solid #505152; }
+.leyenda-punto-dic   { background: #bdb10a; border: 1px solid #bdb10a; }
+
+.leyenda-metodos.oculta { display: none; }
+
+/* ========== AÑADIR AL FINAL DE style.css ========== */
+
+/* Presidio — azul corporativo Microsoft */
+.opcion-presidio {
+  background: #0078d4;
+  border-color: #005a9e;
+  margin-bottom: 0;
+}
+.opcion-presidio .titulo-opcion { color: #ffffff; }
+.opcion-presidio .desc-opcion   { color: #cce4f6; }
+
+/* Etiqueta anonimizada — Presidio */
+.tag-presidio {
+  background: #0078d4;
+  color: #ffffff;
+  border: 1px solid #005a9e;
+}
+
+/* Punto de leyenda — Presidio */
+.leyenda-punto-presidio {
+  background: #0078d4;
+  border: 1px solid #005a9e;
+}
+
+/* Modo oscuro */
+body.oscuro .opcion-presidio {
+  background: #004e8c;
+  border-color: #003a6e;
+}
