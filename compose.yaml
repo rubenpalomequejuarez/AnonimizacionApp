@@ -1,0 +1,45 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      FLASK_DEBUG: "0"
+      FLASK_HOST: 0.0.0.0
+      HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - .:/app
+      - huggingface_cache:/root/.cache/huggingface
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/session', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 180s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    environment:
+      API_PROXY_TARGET: http://api:5000
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./src:/app/src:ro
+      - ./public:/app/public:ro
+      - ./index.html:/app/index.html:ro
+      - ./vite.config.js:/app/vite.config.js:ro
+      - /app/node_modules
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  huggingface_cache:

@@ -9,7 +9,40 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script type="module" src="/src/main.js"></script>
 </head>
-<body>
+<body class="auth-comprobando">
+
+<!-- PANTALLA DE LOGIN (la herramienta permanece oculta hasta que el servidor confirme la sesión) -->
+<div id="pantalla-login" class="pantalla-login">
+  <form id="formulario-login" class="tarjeta-login" novalidate>
+    <img src="logo-junta.png" alt="Junta de Andalucía" class="logo-login" />
+    <span class="login-subtitulo">Consejería de Transformación Digital</span>
+    <h1 class="login-titulo">Visor PDF &amp; Anonimización</h1>
+
+    <label class="login-campo" for="login-usuario">Usuario
+      <input id="login-usuario" name="username" type="text" autocomplete="username"
+             autocapitalize="none" spellcheck="false" required />
+    </label>
+    <label class="login-campo" for="login-clave">Contraseña
+      <span class="login-clave-control">
+        <input id="login-clave" name="password" type="password" autocomplete="current-password" required />
+        <button id="login-mostrar-clave" class="login-mostrar-clave" type="button"
+                aria-label="Mostrar contraseña" aria-pressed="false" title="Mostrar contraseña">
+          <svg class="icono-ojo" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg class="icono-ojo-tachado" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"></path>
+            <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.2 4.1M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4.1-.8"></path>
+          </svg>
+        </button>
+      </span>
+    </label>
+
+    <p id="login-error" class="login-error" role="alert" hidden></p>
+    <button id="login-enviar" type="submit" class="login-boton">Entrar</button>
+  </form>
+</div>
 
 <!-- MODAL REVISIÓN -->
 <div id="modal-revision" class="modal-revision">
@@ -120,15 +153,6 @@
           </span>
         </label>
 
-        <!-- CHECKBOX PRESIDIO -->
-        <label class="opcion-checkbox opcion-presidio">
-          <input type="checkbox" id="check-presidio">
-          <span class="contenido-opcion">
-            <span class="titulo-opcion">Anonimización con Presidio</span>
-            <small class="desc-opcion">Microsoft Presidio — detección avanzada multilingüe</small>
-          </span>
-        </label>
-
       </div>
     </div>
 
@@ -184,6 +208,11 @@
     <button id="boton-ajustes" class="boton">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Ajustes
+    </button>
+    <span id="usuario-actual" class="usuario-actual"></span>
+    <button id="boton-salir" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Cerrar sesión
     </button>
   </nav>
 </header>
@@ -254,9 +283,6 @@
         </span>
         <span id="leyenda-dic" class="leyenda-item" style="display:none;">
           <span class="leyenda-punto leyenda-punto-dic"></span> Diccionario
-        </span>
-        <span id="leyenda-presidio" class="leyenda-item" style="display:none;">
-          <span class="leyenda-punto leyenda-punto-presidio"></span> Presidio
         </span>
       </div>
 

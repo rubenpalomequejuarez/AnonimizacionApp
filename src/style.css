@@ -3,6 +3,7 @@
    ============================================================ */
 
 :root {
+  color-scheme: light;
   --verde-ja:       #087021;
   --verde-ja-oscuro: #065718;
   --verde-ja-claro:  #e8f5eb;
@@ -440,29 +441,43 @@ body {
    ============================================================ */
 
 body.oscuro {
-  background: #c8c8c8;
-  color: #1a1a1a;
-  --negro: #1a1a1a;
-  --borde: #aaaaaa;
+  color-scheme: dark;
+  background: #0b1120;
+  color: #e2e8f0;
+  --verde-ja-claro: #123822;
+  --verde-ja-medio: #1f5131;
+  --gris-claro: #0f172a;
+  --gris-borde: #334155;
+  --gris-texto: #cbd5e1;
+  --negro: #f8fafc;
+  --fondo: #111827;
+  --texto: #e2e8f0;
+  --borde: #334155;
+  --sombra: 0 2px 8px rgba(0,0,0,0.28), 0 8px 24px rgba(0,0,0,0.18);
 }
 
 body.oscuro .contenedor-pdf,
 body.oscuro .caja-panel,
-body.oscuro .caja-texto { background: #d8d8d8; border-color: #aaaaaa; }
+body.oscuro .caja-texto,
+body.oscuro .leyenda-metodos { background: #111827; border-color: #334155; }
 
 body.oscuro .capa-texto,
-body.oscuro #textoSalida { color: #1a1a1a; background: #d8d8d8; }
+body.oscuro #textoSalida { color: #e2e8f0; background: transparent; }
 
-body.oscuro .entrada-busqueda { background: #c8c8c8; color: #1a1a1a; border-color: #aaaaaa; }
-body.oscuro .navegacion-pdf span { color: #444444; }
-body.oscuro .ayuda-acordeon { background: #d0d8e8; border-color: #a0b0c8; }
-body.oscuro .ayuda-verde { background: #c8e0cc; border-color: #90b898; }
-body.oscuro .ayuda-acordeon summary { color: #1e40af; }
-body.oscuro .ayuda-verde summary { color: #166534; }
-body.oscuro .ayuda-contenido { color: #222222; }
-body.oscuro .ayuda-contenido code { background: #c0ccf0; color: #1e2a6e; }
-body.oscuro .ayuda-nota { background: #fef3c7; border-color: #d97706; color: #78350f; }
-body.oscuro .leyenda-metodos { background: #d8d8d8; border-color: #aaaaaa; }
+body.oscuro .entrada-busqueda {
+  background: #0b1220;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+body.oscuro .navegacion-pdf span { color: #cbd5e1; }
+body.oscuro .ayuda-acordeon { background: #172338; border-color: #334155; }
+body.oscuro .ayuda-verde { background: #10251a; border-color: #245334; }
+body.oscuro .ayuda-acordeon summary { color: #bfdbfe; }
+body.oscuro .ayuda-verde summary { color: #86efac; }
+body.oscuro .ayuda-contenido { color: #cbd5e1; }
+body.oscuro .ayuda-contenido code { background: #253652; color: #dbeafe; }
+body.oscuro .ayuda-nota { background: #3b2b12; border-color: #a16207; color: #fde68a; }
 
 
 /* ============================================================
@@ -963,32 +978,303 @@ body.oscuro .info-creditos { color: #64748b; }
 
 .leyenda-metodos.oculta { display: none; }
 
-/* ========== AÑADIR AL FINAL DE style.css ========== */
 
-/* Presidio — azul corporativo Microsoft */
-.opcion-presidio {
-  background: #0078d4;
-  border-color: #005a9e;
-  margin-bottom: 0;
+/* ============================================================
+   LOGIN Y SESIÓN
+   La herramienta queda oculta mientras se comprueba la sesión o
+   se muestra el login. (La seguridad real la pone el backend.)
+   ============================================================ */
+
+body.auth-comprobando > *:not(#pantalla-login),
+body.auth-login > *:not(#pantalla-login) { display: none !important; }
+
+.pantalla-login {
+  display: none;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--gris-claro);
 }
-.opcion-presidio .titulo-opcion { color: #ffffff; }
-.opcion-presidio .desc-opcion   { color: #cce4f6; }
+body.auth-login .pantalla-login { display: flex; }
 
-/* Etiqueta anonimizada — Presidio */
-.tag-presidio {
-  background: #0078d4;
-  color: #ffffff;
-  border: 1px solid #005a9e;
+.tarjeta-login {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2rem 1.75rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-top: 4px solid var(--verde-ja);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
 }
 
-/* Punto de leyenda — Presidio */
-.leyenda-punto-presidio {
-  background: #0078d4;
-  border: 1px solid #005a9e;
+.logo-login      { height: 48px; width: auto; align-self: flex-start; }
+.login-subtitulo { font-size: 12px; color: var(--gris-texto); text-transform: uppercase; letter-spacing: 0.04em; }
+.login-titulo    { font-size: 20px; font-weight: 700; color: var(--negro); margin-top: -8px; }
+
+.login-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+.login-campo input {
+  font: inherit;
+  font-weight: 400;
+  padding: 9px 10px;
+  color: var(--texto);
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+.login-campo input:focus {
+  outline: 2px solid var(--verde-ja);
+  outline-offset: 1px;
+  border-color: var(--verde-ja);
 }
 
-/* Modo oscuro */
-body.oscuro .opcion-presidio {
-  background: #004e8c;
-  border-color: #003a6e;
+.login-clave-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: #fff;
+}
+.login-clave-control input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+}
+.login-clave-control input:focus {
+  outline: 0;
+  border-color: transparent;
+}
+.login-clave-control:focus-within {
+  outline: 2px solid var(--verde-ja);
+  outline-offset: 1px;
+  border-color: var(--verde-ja);
+}
+.login-mostrar-clave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  height: 36px;
+  padding: 0;
+  color: var(--gris-texto);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+.login-mostrar-clave:hover { color: var(--verde-ja-oscuro); }
+.login-mostrar-clave:focus-visible {
+  outline: 2px solid var(--verde-ja);
+  outline-offset: -3px;
+}
+.login-mostrar-clave svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.login-mostrar-clave[aria-pressed="false"] .icono-ojo-tachado,
+.login-mostrar-clave[aria-pressed="true"] .icono-ojo { display: none; }
+
+.login-error {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #991b1b;
+  background: #fde8e8;
+  border: 1px solid #f5c2c2;
+  border-radius: var(--radio);
+}
+.login-error[hidden] { display: none; }
+
+.login-boton {
+  padding: 10px;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  background: var(--verde-ja);
+  border: 1px solid var(--verde-ja-oscuro);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+.login-boton:hover:not(:disabled) { background: var(--verde-ja-oscuro); }
+.login-boton:disabled { opacity: 0.6; cursor: progress; }
+
+.usuario-actual {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.usuario-rol {
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--verde-ja-oscuro);
+  background: #fff;
+  border-radius: 999px;
+}
+
+/* Diccionario: propietario de cada palabra */
+.etiqueta-propietario {
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--verde-ja-oscuro);
+  background: var(--verde-ja-claro);
+  border-radius: 999px;
+}
+.etiqueta-global { color: #334155; background: #e2e8f0; }
+body.oscuro .etiqueta-propietario { color: #e2e8f0; background: #334155; }
+.palabra-bloqueada { cursor: help; opacity: 0.6; }
+
+/* Ajustes de superficies y controles para que el tema oscuro sea coherente en toda la app. */
+body.oscuro .menu-contextual-anonimizacion,
+body.oscuro .menu-contextual,
+body.oscuro .menu-guardar {
+  background: #111827;
+  color: #e2e8f0;
+  border-color: #334155;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+}
+
+body.oscuro .menu-contextual-opcion:hover,
+body.oscuro .menu-contextual-opcion.hover,
+body.oscuro .menu-guardar-opcion:hover,
+body.oscuro .menu-guardar-opcion.hover {
+  background: #263449;
+  color: #f8fafc;
+}
+
+body.oscuro .menu-contextual-separador,
+body.oscuro .menu-guardar-separador { background: #334155; }
+
+body.oscuro .texto-restaurado {
+  background: #14532d;
+  color: #dcfce7;
+}
+
+body.oscuro .lista-diccionario li,
+body.oscuro .diccionario-item { border-color: #334155; }
+
+body.oscuro .diccionario-vacio { color: #94a3b8; }
+
+body.oscuro .opcion-regex {
+  background: #334155;
+  border-color: #475569;
+}
+
+body.oscuro .opcion-regex .desc-opcion { color: #cbd5e1; }
+
+body.oscuro .opcion-diccionario {
+  background: #594b12;
+  border-color: #8a7418;
+}
+
+body.oscuro .opcion-diccionario .titulo-opcion,
+body.oscuro .opcion-diccionario .desc-opcion { color: #fef3c7; }
+
+body.oscuro .panel-tipos-ia {
+  background: #0b1220;
+  border-color: #334155;
+}
+
+body.oscuro .desc-tipos { color: #94a3b8; }
+
+body.oscuro .chip-tipo {
+  background: #1e293b;
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+body.oscuro .chip-tipo:hover { background: #334155; border-color: #64748b; }
+
+body.oscuro .chip-tipo:has(input:checked) {
+  background: #123822;
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+
+body.oscuro .entrada-busqueda:focus {
+  border-color: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74,222,128,0.18);
+}
+
+body.oscuro .login-campo input {
+  background: #0b1220;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+body.oscuro .login-clave-control {
+  background: #0b1220;
+  border-color: #475569;
+}
+body.oscuro .login-clave-control input { background: transparent; }
+body.oscuro .login-mostrar-clave:hover { color: #4ade80; }
+
+body.oscuro .login-error {
+  background: #3b1720;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+
+body.oscuro .boton-cerrar-modal:hover { color: #f8fafc; }
+
+body.oscuro,
+body.oscuro * { scrollbar-color: #64748b transparent; }
+
+/* La marca y las acciones necesitan filas separadas cuando no caben juntas. */
+@media (max-width: 1450px) {
+  .encabezado-sitio {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 8px 1rem;
+    gap: 8px;
+  }
+
+  .header-marca {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .navegacion-acciones {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .contenedor-visor {
+    height: calc(100vh - 120px - 2rem);
+  }
+}
+
+@media (max-width: 700px) {
+  .encabezado-sitio h1 { font-size: 13px; }
+  .header-subtitulo { font-size: 9px; }
+  .navegacion-acciones { gap: 6px; }
+  .navegacion-acciones .boton { padding: 6px 8px; font-size: 12px; }
+  .contenedor-visor { height: auto; min-height: calc(100vh - 120px); }
 }
