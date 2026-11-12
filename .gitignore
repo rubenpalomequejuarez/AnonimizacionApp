@@ -27,3 +27,5 @@ dist-ssr
 users.json
 audit.jsonl
 dictionary.json
+secret.key
+server/__pycache__
