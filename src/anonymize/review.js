@@ -1,45 +1,16 @@
 import { TYPE_LABELS } from '../config.js'
-import { state, modoConfig } from '../state.js'
+import { state } from '../state.js'
 import { output } from '../dom.js'
-import { fetchApi } from '../api.js'
-import { isNumericToken } from '../utils.js'
-import { fusionarResultados } from './merge.js'
+import { calcularFragmentos, pintarFragmentos } from './merge.js'
+import { claveExclusion } from './align.js'
+import { leerPaginaActual, hayMetodosActivos, anonimizarConMetodos } from './run.js'
 
 // ===========================================
 // REVISIÓN INTERACTIVA
+// Pregunta entidad por entidad (Anonimizar / Dejar / Cancelar) y después
+// pinta el resultado. "Dejar" añade la entidad a state.palabrasExcluidas,
+// así que tampoco se vuelve a anonimizar en esta página.
 // ===========================================
-
-function groupEntities(tokens) {
-  // Un número junto a una dirección suele formar parte de ella (por ejemplo,
-  // el número de portal); reclasifícalo antes de agrupar las partes contiguas.
-  const reclassified = tokens.map((tok, i) => {
-    if (isNumericToken(tok) && tok.type !== 'FECHA') {
-      const prev = tokens[i - 1]
-      const next = tokens[i + 1]
-      if ((prev && prev.type === 'DIRECCION') || (next && next.type === 'DIRECCION'))
-        return { ...tok, type: 'DIRECCION' }
-    }
-    return tok
-  })
-
-  const entities = []
-  let i = 0
-  while (i < reclassified.length) {
-    const tok = reclassified[i]
-    if (tok.type === 'DIRECCION') {
-      // Presenta una dirección completa como una sola decisión, no palabra a palabra.
-      let j = i + 1
-      while (j < reclassified.length && reclassified[j].type === 'DIRECCION') j++
-      const merged = reclassified.slice(i, j)
-      entities.push({ type: 'DIRECCION', original: merged.map(t => t.original).join(' '), replacement: '[DIRECCION]', indices: merged.map(t => t.index) })
-      i = j
-    } else {
-      entities.push({ type: tok.type, original: tok.original, replacement: `[${tok.type}]`, indices: [tok.index] })
-      i++
-    }
-  }
-  return entities
-}
 
 function askUser(entity, current, total) {
   return new Promise((resolve) => {
@@ -66,95 +37,39 @@ async function reviewAnonymization() {
   // Sin documento cargado no hay texto que revisar.
   if (!state.pdfDoc) return
 
-  // Extrae el texto de la página actual y actualiza la referencia visible de página.
-  const page     = await state.pdfDoc.getPage(state.pageNum)
-  const content  = await page.getTextContent()
-  const pageText = content.items.map(item => item.str).join(' ')
-  state.textoOriginalActual = pageText
-  document.getElementById('info-pagina-derecha').textContent = `${state.pageNum} / ${state.totalPages}`
-
-  if (!modoConfig.ia && !modoConfig.regex && !modoConfig.diccionario) {
+  const pageText = await leerPaginaActual()
+  if (!hayMetodosActivos() || !pageText.trim()) {
     state.originalMap = []; output.innerText = pageText; return
   }
 
-  // Cada método recibe el mismo original; si un método está desactivado,
-  // su resultado se queda igual al texto original.
-  let textoIA = pageText, textoRegex = pageText, textoDic = pageText
-
+  let resultados
   try {
-    // Ejecuta solo los métodos seleccionados y conserva el original si la respuesta
-    // no contiene anonymizedText.
-    if (modoConfig.ia)          { const d = await fetchApi('/anonymize', { text: pageText, tipos: [...modoConfig.tiposIA] }); textoIA = d.anonymizedText || pageText }
-    if (modoConfig.regex)       { const d = await fetchApi('/anonymize-regex', { text: pageText }); textoRegex = d.anonymizedText || pageText }
-    if (modoConfig.diccionario) { const d = await fetchApi('/anonymize-dictionary', { text: pageText }); textoDic = d.anonymizedText || pageText }
-  } catch { output.innerText = 'Error conectando con el backend'; return }
-
-  // Elige un resultado como guía para localizar las etiquetas por posición.
-  // Este orden también determina qué método sirve de referencia si hay varios activos.
-  const originalWords = pageText.split(' ')
-  const textoRef  = modoConfig.ia ? textoIA : modoConfig.regex ? textoRegex : textoDic
-  const anonWords = textoRef.split(' ')
-  const changedTokens = []
-
-  // Cada etiqueta [TIPO] marca una palabra que se ofrecerá para revisión.
-  // Se limita el recorrido a la longitud compartida entre original y resultado.
-  for (let i = 0; i < Math.min(originalWords.length, anonWords.length); i++) {
-    const match = anonWords[i].match(/^\[([A-Z]+)\]$/)
-    if (match) changedTokens.push({ index: i, original: originalWords[i], type: match[1] })
-  }
-
-  if (modoConfig.diccionario) {
-    // El diccionario usa [CENSURADO]; añade esos casos si aún no los detectó
-    // el método de referencia.
-    const dicWords = textoDic.split(' ')
-    for (let i = 0; i < Math.min(originalWords.length, dicWords.length); i++) {
-      const match = dicWords[i].match(/^\[(CENSURADO)\]$/)
-      if (match && !changedTokens.find(t => t.index === i))
-        changedTokens.push({ index: i, original: originalWords[i], type: 'CENSURADO' })
-    }
-    changedTokens.sort((a, b) => a.index - b.index)
-  }
-
-  if (changedTokens.length === 0) {
-    // Aunque no haya decisiones que preguntar, fusiona los métodos activos
-    // para mostrar sus resultados en el formato habitual.
-    fusionarResultados(pageText, modoConfig.ia ? textoIA : null, modoConfig.regex ? textoRegex : null, modoConfig.diccionario ? textoDic : null)
+    resultados = await anonimizarConMetodos(pageText)
+  } catch (err) {
+    console.error(err)
+    output.innerText = 'Error conectando con el backend'
     return
   }
 
-  // Conserva copias modificables para poder deshacer en cada método las entidades
-  // que el usuario decida dejar sin anonimizar.
-  const entities            = groupEntities(changedTokens)
-  const rIA                 = textoIA.split(' ')
-  const rRegex              = textoRegex.split(' ')
-  const rDic                = textoDic.split(' ')
+  // Las entidades salen ya combinadas de todos los métodos activos
+  // (prioridad IA > regex > diccionario) y agrupadas: "Juan Pérez" o una
+  // dirección completa son una sola decisión.
+  const { fragmentos } = calcularFragmentos(pageText, resultados)
+  const entidades = fragmentos.filter(f => f.tipo === 'entidad')
 
-  for (let e = 0; e < entities.length; e++) {
-    const entity   = entities[e]
-    const decision = await askUser(entity, e + 1, entities.length)
+  for (let e = 0; e < entidades.length; e++) {
+    const f = entidades[e]
+    // Si el usuario ya dejó este mismo texto antes, no se vuelve a preguntar.
+    if (state.palabrasExcluidas.has(claveExclusion(f.texto))) continue
+
+    const tipo = f.tag.replace(/[\[\]]/g, '')
+    const decision = await askUser({ type: tipo, original: f.texto, replacement: f.tag }, e + 1, entidades.length)
     // Cancelar detiene las preguntas restantes; las decisiones ya tomadas se conservan.
     if (decision === 'cancel') break
-    if (decision === 'no') {
-      // La palabra queda excluida en revisiones futuras y se restaura en cada
-      // método que la hubiera sustituido.
-      entity.original.split(' ').forEach(w => state.palabrasExcluidas.add(w.toLowerCase()))
-      entity.indices.forEach((idx, pos) => {
-        const orig = entity.original.split(' ')[pos] ?? originalWords[idx]
-        if (rIA[idx]      && /^\[[A-Z]+\]$/.test(rIA[idx]))      rIA[idx]      = orig
-        if (rRegex[idx]   && /^\[[A-Z]+\]$/.test(rRegex[idx]))   rRegex[idx]   = orig
-        if (rDic[idx]     && /^\[[A-Z]+\]$/.test(rDic[idx]))     rDic[idx]     = orig
-      })
-    }
+    if (decision === 'no') state.palabrasExcluidas.add(claveExclusion(f.texto))
   }
 
-  // Fusiona las versiones revisadas; los métodos desactivados se pasan como null
-  // para que no participen en la presentación final.
-  fusionarResultados(
-    originalWords.join(' '),
-    modoConfig.ia          ? rIA.join(' ')      : null,
-    modoConfig.regex       ? rRegex.join(' ')   : null,
-    modoConfig.diccionario ? rDic.join(' ')     : null
-  )
+  pintarFragmentos(fragmentos)
 }
 
 document.getElementById('boton-anonimizar').onclick = () => reviewAnonymization()

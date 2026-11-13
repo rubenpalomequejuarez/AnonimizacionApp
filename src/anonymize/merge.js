@@ -2,19 +2,20 @@ import { COLORES_METODO } from '../config.js'
 import { state } from '../state.js'
 import { output } from '../dom.js'
 import { escapeHtml } from '../utils.js'
+import { tokenizar, combinarMetodos, agruparFragmentos, claveExclusion } from './align.js'
 
 // ===========================================
 // QUITAR ANONIMIZACIÓN
 // ===========================================
 
 export function quitarAnonimizacion(span) {
-  // El índice conecta la etiqueta pulsada con el texto guardado al fusionar resultados.
+  // El índice conecta la etiqueta pulsada con el texto guardado al pintar el resultado.
   const idx   = parseInt(span.dataset.idx, 10)
   const entry = state.originalMap.find(e => e.idx === idx)
   if (!entry) { alert('No se encontró el texto original.'); return }
 
-  // Además de restaurar esta aparición, se excluye el término de futuras anonimaciones.
-  state.palabrasExcluidas.add(entry.original.toLowerCase().trim())
+  // Además de restaurar esta aparición, se excluye el término de futuras anonimizaciones.
+  state.palabrasExcluidas.add(claveExclusion(entry.original))
   state.originalMap = state.originalMap.filter(e => e.idx !== idx)
 
   // Se usa textContent para insertar el original como texto, no como HTML.
@@ -24,114 +25,56 @@ export function quitarAnonimizacion(span) {
   span.replaceWith(restored)
 }
 
-// Hace la función accesible para el onclick inline creado en fusionarResultados.
+// Hace la función accesible para el onclick inline de las etiquetas.
 window.quitarAnonimizacion = quitarAnonimizacion
 
 // ===========================================
-// FUSIONAR RESULTADOS — soporta IA + Regex + Diccionario
+// FUSIONAR RESULTADOS — IA + Regex + Diccionario
 // ===========================================
 
-function alinearConOriginal(wordsOrig, wordsAnon) {
-  const result = []
-  let iOrig = 0, iAnon = 0
-
-  // Recorre a la vez el original y la versión anonimizada para asociar cada etiqueta
-  // con la palabra o el fragmento original que reemplazó.
-  while (iOrig < wordsOrig.length) {
-    const orig = wordsOrig[iOrig]
-    if (iAnon >= wordsAnon.length) { result.push({ orig, tag: null }); iOrig++; continue }
-
-    const anon  = wordsAnon[iAnon]
-    // Las etiquetas de anonimización tienen el formato [TIPO], por ejemplo [NOMBRE].
-    const esTag = /^\[([A-Z]+)\]$/.test(anon)
-
-    if (!esTag) {
-      // Si no hay etiqueta, se asume que esta palabra corresponde a la misma posición.
-      result.push({ orig, tag: null })
-      iOrig++; iAnon++
-    } else {
-      const nextAnon  = wordsAnon[iAnon + 1] || null
-      const esTagNext = nextAnon ? /^\[([A-Z]+)\]$/.test(nextAnon) : false
-      const palabrasOrig = [orig]
-      iOrig++
-
-      // Si después de la etiqueta viene una palabra normal, agrupa palabras del
-      // original hasta encontrarla. El límite evita búsquedas indefinidas si difieren.
-      if (!esTagNext && nextAnon) {
-        let intentos = 0
-        while (iOrig < wordsOrig.length && intentos < 10) {
-          const sig = wordsOrig[iOrig]
-          if (sig.toLowerCase() === nextAnon.toLowerCase()) break
-          palabrasOrig.push(sig)
-          iOrig++; intentos++
-        }
-      }
-      result.push({ orig: palabrasOrig.join(' '), tag: anon })
-      iAnon++
-    }
-  }
-  return result
+/**
+ * Calcula, para el texto original, qué entidades marca cada método activo.
+ * `textos` = { ia, regex, diccionario } (null = método desactivado).
+ * Devuelve { palabras, fragmentos } (ver agruparFragmentos en align.js).
+ */
+export function calcularFragmentos(original, textos) {
+  const palabras = tokenizar(original)
+  return { palabras, fragmentos: agruparFragmentos(palabras, combinarMetodos(palabras, textos)) }
 }
 
-export function fusionarResultados(original, textoIA, textoRegex, textoDic) {
-  // Alinea cada resultado con el texto base para poder combinar etiquetas por posición.
-  const wordsOrig    = original.split(' ')
-  const alinIA       = textoIA       ? alinearConOriginal(wordsOrig, textoIA.split(' '))       : null
-  const alinRegex    = textoRegex    ? alinearConOriginal(wordsOrig, textoRegex.split(' '))    : null
-  const alinDic      = textoDic      ? alinearConOriginal(wordsOrig, textoDic.split(' '))      : null
-
+/**
+ * Pinta los fragmentos en el panel de salida. Las entidades que el usuario
+ * haya excluido (state.palabrasExcluidas) se muestran como texto normal.
+ */
+export function pintarFragmentos(fragmentos) {
   state.originalMap = []
   const htmlParts = []
   let idxMap = 0
 
-  // El resultado de IA define la estructura de salida si está disponible;
-  // en su defecto se usa regex y después diccionario.
-  const base = alinIA || alinRegex || alinDic
-  if (!base) { output.innerHTML = escapeHtml(original); return }
-
-  for (let i = 0; i < base.length; i++) {
-    const item = base[i]
-
-    // Recupera la etiqueta que aporta cada método para esta posición.
-    const tagIA       = alinIA       && alinIA[i]       ? alinIA[i].tag       : null
-    const tagRegex    = alinRegex    && alinRegex[i]    ? alinRegex[i].tag    : null
-    const tagDic      = alinDic      && alinDic[i]      ? alinDic[i].tag      : null
-
-    // Si ningún método detectó esta parte, se muestra el texto original escapado.
-    if (!tagIA && !tagRegex && !tagDic) {
-      htmlParts.push(escapeHtml(item.orig))
+  for (const f of fragmentos) {
+    if (f.tipo === 'texto' || state.palabrasExcluidas.has(claveExclusion(f.texto))) {
+      htmlParts.push(escapeHtml(f.texto))
       continue
     }
-
-    // La prioridad cuando varios métodos coinciden es IA > regex > diccionario.
-    const tag    = tagIA || tagRegex || tagDic
-    const metodo = tagIA ? 'ia' : tagRegex ? 'regex' : 'diccionario'
-    const tipo   = tag.replace(/[\[\]]/g, '')
-    const col    = COLORES_METODO[metodo]
-
-    // Toma el fragmento original asociado al método que ganó la prioridad.
-    const origReal = (tagIA       && alinIA[i].orig)       ||
-                     (tagRegex    && alinRegex[i].orig)    ||
-                     (tagDic      && alinDic[i].orig)      ||
-                     item.orig
-
-    // Respeta las exclusiones manuales incluso si un método volvió a detectar la palabra.
-    if (state.palabrasExcluidas.has(origReal.toLowerCase().trim())) {
-      htmlParts.push(escapeHtml(origReal))
-      continue
-    }
-
+    const col  = COLORES_METODO[f.metodo]
+    const tipo = f.tag.replace(/[\[\]]/g, '')
     // Guarda el texto original para que quitarAnonimizacion pueda restaurarlo al pulsar.
-    state.originalMap.push({ idx: idxMap, tag: `[${tipo}]`, original: origReal })
-    // Escapa el texto original que se inserta en el atributo title.
+    state.originalMap.push({ idx: idxMap, tag: f.tag, original: f.texto })
     htmlParts.push(
-      `<span class="tag-anonimizado tag-${metodo}" data-idx="${idxMap}" ` +
+      `<span class="tag-anonimizado tag-${f.metodo}" data-idx="${idxMap}" ` +
       `style="background:${col.bg};color:${col.color};border:1px solid ${col.borde};cursor:pointer;" ` +
-      `title="Clic para restaurar '${escapeHtml(origReal)}'" ` +
-      `onclick="quitarAnonimizacion(this)">[${tipo}]</span>`
+      `title="Clic para restaurar '${escapeHtml(f.texto)}'" ` +
+      `onclick="quitarAnonimizacion(this)">[${escapeHtml(tipo)}]</span>`
     )
     idxMap++
   }
 
   output.innerHTML = htmlParts.join(' ')
+}
+
+// Atajo: combina los resultados de los métodos y los pinta.
+// Prioridad cuando varios métodos marcan la misma palabra: IA > regex > diccionario.
+export function fusionarResultados(original, textoIA, textoRegex, textoDic) {
+  const { fragmentos } = calcularFragmentos(original, { ia: textoIA, regex: textoRegex, diccionario: textoDic })
+  pintarFragmentos(fragmentos)
 }

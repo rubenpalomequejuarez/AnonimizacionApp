@@ -4,6 +4,39 @@ import { fetchApi } from '../api.js'
 import { fusionarResultados } from './merge.js'
 
 // ===========================================
+// UTILIDADES COMPARTIDAS (modo directo y revisión)
+// ===========================================
+
+// Extrae el texto de la página actual, lo guarda en el estado y actualiza el indicador.
+export async function leerPaginaActual() {
+  const page    = await state.pdfDoc.getPage(state.pageNum)
+  const content = await page.getTextContent()
+  const texto   = content.items.map(i => i.str).join(' ')
+  state.textoOriginalActual = texto
+  document.getElementById('info-pagina-derecha').textContent = `${state.pageNum} / ${state.totalPages}`
+  return texto
+}
+
+export const hayMetodosActivos = () => modoConfig.ia || modoConfig.regex || modoConfig.diccionario
+
+// Llama solo a los métodos activos. Devuelve { ia, regex, diccionario } con el
+// texto anonimizado de cada uno, o null si el método está desactivado.
+export async function anonimizarConMetodos(texto) {
+  const pedir = async (endpoint, body) => {
+    const data = await fetchApi(endpoint, body)
+    if (!data || typeof data.anonymizedText !== 'string') {
+      throw new Error((data && data.error) || `Respuesta inválida de ${endpoint}`)
+    }
+    return data.anonymizedText
+  }
+  return {
+    ia:          modoConfig.ia          ? await pedir('/anonymize', { text: texto, tipos: [...modoConfig.tiposIA] }) : null,
+    regex:       modoConfig.regex       ? await pedir('/anonymize-regex', { text: texto }) : null,
+    diccionario: modoConfig.diccionario ? await pedir('/anonymize-dictionary', { text: texto }) : null,
+  }
+}
+
+// ===========================================
 // ANONIMIZAR — MODO DIRECTO
 // ===========================================
 
@@ -11,46 +44,19 @@ export async function updateText() {
   // Sin un PDF abierto no hay una página que procesar.
   if (!state.pdfDoc) return
 
-  // Extrae el texto de la página actual y lo conserva para las acciones posteriores.
-  const page     = await state.pdfDoc.getPage(state.pageNum)
-  const content  = await page.getTextContent()
-  const pageText = content.items.map(i => i.str).join(' ')
-  state.textoOriginalActual = pageText
-  document.getElementById('info-pagina-derecha').textContent = `${state.pageNum} / ${state.totalPages}`
+  const pageText = await leerPaginaActual()
 
-  // Si no hay métodos activos, muestra el texto original y elimina datos de anonimización anteriores.
-  if (!modoConfig.ia && !modoConfig.regex && !modoConfig.diccionario) {
+  // Si no hay métodos activos (o la página no tiene texto), muestra el texto
+  // original y elimina datos de anonimización anteriores.
+  if (!hayMetodosActivos() || !pageText.trim()) {
     output.innerText = pageText
     state.originalMap = []
     return
   }
 
   try {
-    // Cada resultado parte del original; solo se reemplaza si su método está activado.
-    let textoIA       = pageText
-    let textoRegex    = pageText
-    let textoDic      = pageText
-
-    // Ejecuta únicamente los métodos seleccionados y envía a IA los tipos configurados.
-    if (modoConfig.ia) {
-      const data = await fetchApi('/anonymize', { text: pageText, tipos: [...modoConfig.tiposIA] })
-      textoIA = data.anonymizedText || pageText
-    }
-    if (modoConfig.regex) {
-      const data = await fetchApi('/anonymize-regex', { text: pageText })
-      textoRegex = data.anonymizedText || pageText
-    }
-    if (modoConfig.diccionario) {
-      const data = await fetchApi('/anonymize-dictionary', { text: pageText })
-      textoDic = data.anonymizedText || pageText
-    }
-    // La fusión combina los resultados activos y genera la vista con opción de restaurar entidades.
-    fusionarResultados(
-      pageText,
-      modoConfig.ia          ? textoIA       : null,
-      modoConfig.regex       ? textoRegex    : null,
-      modoConfig.diccionario ? textoDic      : null
-    )
+    const r = await anonimizarConMetodos(pageText)
+    fusionarResultados(pageText, r.ia, r.regex, r.diccionario)
   } catch (err) {
     // Registra el detalle técnico y muestra un mensaje sencillo en la interfaz.
     console.error(err)
