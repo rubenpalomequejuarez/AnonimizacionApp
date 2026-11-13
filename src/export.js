@@ -1,6 +1,7 @@
 import { state, modoConfig } from './state.js'
 import { output } from './dom.js'
 import { mostrarToast } from './ui/toast.js'
+import { escapeHtml } from './utils.js'
 
 // ===========================================
 // GUARDAR — PDF, TXT, JSON
@@ -80,7 +81,9 @@ document.getElementById('boton-imprimir').onclick = () => {
   const text = output.innerText.trim()
   if (!text) { alert('No hay texto para imprimir'); return }
   const v = window.open('', '_blank')
-  v.document.write(`<html><head><title>Imprimir</title><style>body{font-family:Arial;padding:40px;white-space:pre-wrap;}</style></head><body>${text}</body></html>`)
+  if (!v) { mostrarToast('El navegador ha bloqueado la ventana de impresión', 'error'); return }
+  // El texto viene del PDF y del usuario: se escapa para que no se interprete como HTML.
+  v.document.write(`<html><head><title>Imprimir</title><style>body{font-family:Arial;padding:40px;white-space:pre-wrap;}</style></head><body>${escapeHtml(text)}</body></html>`)
   v.document.close()
   v.onload = () => v.print()
 }
