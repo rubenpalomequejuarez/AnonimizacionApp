@@ -1,7 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist/build/pdf'
 import pdfWorker from 'pdfjs-dist/build/pdf.worker?url'
 
-import { API_BASE } from './config.js'
 import { state } from './state.js'
 import { output } from './dom.js'
 import { reaplicarBusqueda } from './search.js'
@@ -31,36 +30,15 @@ async function renderPage(num) {
 document.getElementById('boton-cargar').onclick = () =>
   document.getElementById('entrada-archivo').click()
 
-// Carga el PDF seleccionado, intenta redactar su firma en el backend y muestra la primera página.
+// Carga el PDF seleccionado y muestra la primera página.
+// La firma electrónica no se quita aquí: el backend la elimina del texto en
+// cada anonimización (remove_firma en server/anonymizers.py).
 document.getElementById('entrada-archivo').addEventListener('change', async (e) => {
   const file = e.target.files[0]
   if (!file) return
 
   state.palabrasExcluidas = new Set()
-  let arrayBuffer   = await file.arrayBuffer()
-
-  // Si el servicio de redacción no está disponible o falla, continúa con el PDF original.
-  try {
-    const base64Input = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)))
-    const res = await fetch(`${API_BASE}/redact-firma`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pdf: base64Input })
-    })
-    if (res.ok) {
-      const data = await res.json()
-      if (data.pdf) {
-        const binary = atob(data.pdf)
-        const bytes  = new Uint8Array(binary.length)
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-        arrayBuffer = bytes.buffer
-      }
-    }
-  } catch {
-    console.warn('No se pudo redactar la firma, cargando PDF original')
-  }
-
-  const typedarray = new Uint8Array(arrayBuffer)
+  const typedarray = new Uint8Array(await file.arrayBuffer())
   state.pdfDoc     = await pdfjsLib.getDocument(typedarray).promise
   state.totalPages = state.pdfDoc.numPages
   state.pageNum    = 1
