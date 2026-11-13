@@ -258,6 +258,33 @@ def test_anonymize_regex_funciona_con_sesion(env):
     assert r.get_json()["anonymizedText"] == "Mi DNI es [DNI] y mi teléfono [TEL]"
 
 
+@pytest.mark.parametrize("ruta", ["/anonymize", "/anonymize-regex", "/anonymize-dictionary"])
+@pytest.mark.parametrize("cuerpo", [None, [], {"text": 123}, {"text": ""}])
+def test_anonimizar_con_cuerpo_invalido_da_400(env, ruta, cuerpo):
+    c = env.login("ana")
+    r = c.post(ruta, json=cuerpo) if cuerpo is not None else c.post(ruta, data="no es json")
+    assert r.status_code == 400
+    assert "error" in r.get_json()
+
+
+def test_anonymize_con_tipos_invalidos_da_400(env):
+    c = env.login("ana")
+    r = c.post("/anonymize", json={"text": "hola", "tipos": "NOMBRE"})
+    assert r.status_code == 400
+
+
+def test_un_error_interno_no_se_muestra_al_cliente(env, monkeypatch):
+    import server.routes_anonymize as rutas
+
+    def falla(*_a, **_k):
+        raise RuntimeError("detalle interno /ruta/secreta")
+
+    monkeypatch.setattr(rutas, "anonymize_text_regex", falla)
+    r = env.login("ana").post("/anonymize-regex", json={"text": "hola"})
+    assert r.status_code == 500
+    assert r.get_json() == {"error": "Error interno del servidor"}
+
+
 # ------------------------------------------------------------
 # Diccionario y listas por propietario
 # ------------------------------------------------------------
@@ -343,6 +370,15 @@ def test_el_diccionario_solo_censura_con_las_palabras_del_usuario_y_las_globales
     r_luis = luis.post("/anonymize-dictionary", json={"text": texto}).get_json()["anonymizedText"]
     assert r_ana == "uno [CENSURADO] dos [CENSURADO] tres"
     assert r_luis == "uno secretoana dos [CENSURADO] tres"
+
+
+def test_el_diccionario_solo_censura_palabras_completas(env):
+    ana = env.login("ana")
+    ana.post("/add-to-dictionary", json={"word": "Ana"})
+    ana.post("/add-to-dictionary", json={"word": "Ana María"})
+    texto = "Mariana habló con ANA y con Ana María."
+    r = ana.post("/anonymize-dictionary", json={"text": texto}).get_json()["anonymizedText"]
+    assert r == "Mariana habló con [CENSURADO] y con [CENSURADO]."
 
 
 def test_las_listas_ner_tambien_son_por_propietario(env):
