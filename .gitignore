@@ -24,9 +24,47 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python: bytecode, entornos virtuales y cachés de herramientas
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Vite
+.vite/
+
+# Variables de entorno (cualquier variante: .env.local, .env.production...)
+.env.*
+!.env.example
+
+# Archivos temporales (atomic_write_json crea .tmp-*.json junto al destino;
+# si el proceso muere a mitad, pueden quedar sueltos)
+.tmp-*.json
+*.tmp
+*.bak
+
+# Sistema operativo
+Thumbs.db
+desktop.ini
+
+# Datos locales de la aplicación: contienen la clave de sesión, hashes de
+# contraseñas, el registro de auditoría y las palabras de cada usuario.
+# NUNCA deben subirse al repositorio.
 users.json
 audit.jsonl
-dictionary.json
 secret.key
-server/__pycache__
-__pycache__/
+dictionary.json
+nombres.json
+lugares.json
+organizaciones.json
+fechas.json
+

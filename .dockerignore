@@ -16,3 +16,18 @@ lugares.json
 organizaciones.json
 fechas.json
 *.log
+
+# No hacen falta dentro de las imágenes (sí en el repositorio)
+tests/
+*.md
+.vscode/
+.idea/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.tmp-*.json
+Dockerfile.*
+compose.yaml
+.dockerignore
+.gitignore

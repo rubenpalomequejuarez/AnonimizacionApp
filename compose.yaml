@@ -39,7 +39,6 @@ services:
       - "${BIND_HOST:-127.0.0.1}:5173:5173"
     volumes:
       - ./src:/app/src:ro
-      - ./public:/app/public:ro
       - ./index.html:/app/index.html:ro
       - ./vite.config.js:/app/vite.config.js:ro
       - /app/node_modules
