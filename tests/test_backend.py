@@ -273,6 +273,24 @@ def test_anonymize_con_tipos_invalidos_da_400(env):
     assert r.status_code == 400
 
 
+def test_los_errores_de_la_api_son_json_y_no_se_cachean(env):
+    c = env.login("ana")
+    r = c.get("/anonymize")                                   # método no permitido
+    assert r.status_code == 405 and "error" in r.get_json()
+    r = env.app.test_client().get("/get-dictionary")          # error lanzado en before_request
+    assert r.status_code == 401 and r.get_json() == {"error": "No autenticado"}
+    assert r.headers["Cache-Control"] == "no-store"
+    r = c.get("/get-list/inexistente")
+    assert r.status_code == 400 and r.get_json() == {"error": "Tipo inválido"}
+
+
+def test_api_error_incluye_campos_extra(env):
+    from server.errors import ApiError
+    with env.app.test_request_context():
+        resp, status = ApiError("Espera", status=429, retry_after=30).to_response()
+    assert status == 429 and resp.get_json() == {"error": "Espera", "retry_after": 30}
+
+
 def test_un_error_interno_no_se_muestra_al_cliente(env, monkeypatch):
     import server.routes_anonymize as rutas
 

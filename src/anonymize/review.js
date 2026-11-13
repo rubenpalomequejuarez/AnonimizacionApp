@@ -3,7 +3,7 @@ import { state } from '../state.js'
 import { output } from '../dom.js'
 import { calcularFragmentos, pintarFragmentos } from './merge.js'
 import { claveExclusion } from './align.js'
-import { leerPaginaActual, hayMetodosActivos, anonimizarConMetodos } from './run.js'
+import { leerPaginaActual, hayMetodosActivos, anonimizarConMetodos, mostrarErrorAnonimizacion } from './run.js'
 
 // ===========================================
 // REVISIÓN INTERACTIVA
@@ -46,8 +46,7 @@ async function reviewAnonymization() {
   try {
     resultados = await anonimizarConMetodos(pageText)
   } catch (err) {
-    console.error(err)
-    output.innerText = 'Error conectando con el backend'
+    mostrarErrorAnonimizacion(err)
     return
   }
 

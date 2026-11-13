@@ -1,5 +1,5 @@
 import { state, modoConfig } from '../state.js'
-import { fetchApi, fetchApiStatus } from '../api.js'
+import { fetchApi, fetchApiStatus, SesionCaducada, describirError } from '../api.js'
 import { mostrarToast } from './toast.js'
 import { updateText } from '../anonymize/run.js'
 
@@ -73,8 +73,12 @@ async function renderDictionary() {
       }
       list.appendChild(li)
     })
-  } catch {
-    list.innerHTML = '<li>Error cargando diccionario</li>'
+  } catch (err) {
+    // Con la sesión caducada auth.js ya ha cerrado el modal y mostrado el login.
+    if (err instanceof SesionCaducada) return
+    const li = document.createElement('li')
+    li.textContent = `Error cargando el diccionario: ${describirError(err)}`
+    list.replaceChildren(li)
   }
 }
 

@@ -1,9 +1,8 @@
 """Rutas API — anonimización.
 
 Las tres rutas reciben {"text": "..."} y devuelven {"anonymizedText": "..."}.
-Los errores inesperados no llegan aquí: los gestiona el manejador global de
-backend.py, que registra el detalle en el log del servidor y responde al
-cliente un mensaje genérico (sin exponer detalles internos).
+Los errores se lanzan como excepciones de server/errors.py y los convierte en
+JSON el manejador global (los inesperados, sin exponer detalles internos).
 """
 from flask import Blueprint, request, jsonify, g
 
@@ -12,6 +11,7 @@ from .anonymizers import (
     anonymize_text, anonymize_text_regex, apply_json_lists,
 )
 from .config import DICTIONARY_FILE
+from .errors import PeticionInvalida, json_body
 from .storage import build_regex_from_list
 
 anonymize_bp = Blueprint("anonymize", __name__)
@@ -22,19 +22,13 @@ TIPOS_POR_DEFECTO = (
 )
 
 
-class PeticionInvalida(Exception):
-    """Cuerpo de la petición mal formado (se responde 400 con el mensaje)."""
-
-
 # ============================================================
 # AUXILIARES
 # ============================================================
 
 def _leer_cuerpo():
     """Devuelve el JSON del cuerpo como dict y el texto a anonimizar."""
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        raise PeticionInvalida("El cuerpo debe ser un objeto JSON")
+    data = json_body(request)
     text = data.get('text', '')
     if not isinstance(text, str):
         raise PeticionInvalida("'text' debe ser una cadena")
@@ -48,11 +42,6 @@ def _leer_tipos(data):
     if not isinstance(tipos, (list, tuple)) or not all(isinstance(t, str) for t in tipos):
         raise PeticionInvalida("'tipos' debe ser una lista de cadenas")
     return set(tipos)
-
-
-@anonymize_bp.errorhandler(PeticionInvalida)
-def _peticion_invalida(e):
-    return jsonify({"error": str(e)}), 400
 
 
 # ============================================================

@@ -1,6 +1,6 @@
 import { state, modoConfig } from '../state.js'
 import { output } from '../dom.js'
-import { fetchApi } from '../api.js'
+import { fetchApi, ApiError, SesionCaducada, describirError } from '../api.js'
 import { fusionarResultados } from './merge.js'
 
 // ===========================================
@@ -21,11 +21,12 @@ export const hayMetodosActivos = () => modoConfig.ia || modoConfig.regex || modo
 
 // Llama solo a los métodos activos. Devuelve { ia, regex, diccionario } con el
 // texto anonimizado de cada uno, o null si el método está desactivado.
+// Lanza los errores de api.js (ApiError, ErrorConexion, SesionCaducada).
 export async function anonimizarConMetodos(texto) {
   const pedir = async (endpoint, body) => {
     const data = await fetchApi(endpoint, body)
     if (!data || typeof data.anonymizedText !== 'string') {
-      throw new Error((data && data.error) || `Respuesta inválida de ${endpoint}`)
+      throw new ApiError(`Respuesta inválida de ${endpoint}`, 200, data)
     }
     return data.anonymizedText
   }
@@ -58,8 +59,15 @@ export async function updateText() {
     const r = await anonimizarConMetodos(pageText)
     fusionarResultados(pageText, r.ia, r.regex, r.diccionario)
   } catch (err) {
-    // Registra el detalle técnico y muestra un mensaje sencillo en la interfaz.
-    console.error(err)
-    output.innerText = 'Error conectando con el backend'
+    mostrarErrorAnonimizacion(err)
   }
+}
+
+// Muestra el error en el panel de salida (nunca el texto original sin anonimizar).
+export function mostrarErrorAnonimizacion(err) {
+  console.error(err)
+  // Con la sesión caducada auth.js ya ha limpiado el visor y mostrado el login.
+  if (err instanceof SesionCaducada) return
+  state.originalMap = []
+  output.innerText = `No se pudo anonimizar: ${describirError(err)}`
 }

@@ -1,6 +1,6 @@
 import { ANON_TAGS } from '../config.js'
 import { output } from '../dom.js'
-import { fetchApi, fetchApiStatus } from '../api.js'
+import { fetchApi, fetchApiStatus, SesionCaducada, describirError } from '../api.js'
 import { mostrarToast } from './toast.js'
 import { quitarAnonimizacion } from '../anonymize/merge.js'
 import { updateText } from '../anonymize/run.js'
@@ -82,8 +82,9 @@ dictItem.addEventListener('click', async () => {
     if (!ok) { mostrarToast(data?.error || 'No se pudo añadir la palabra', 'error'); return }
     mostrarToast(`"${selection}" añadida al diccionario ✅`, 'exito')
     updateText()
-  } catch {
-    mostrarToast('Error de conexión con el servidor', 'error')
+  } catch (err) {
+    // Con la sesión caducada auth.js ya ha mostrado el login.
+    if (!(err instanceof SesionCaducada)) mostrarToast(describirError(err), 'error')
   }
 })
 

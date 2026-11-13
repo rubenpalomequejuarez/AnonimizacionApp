@@ -10,6 +10,7 @@ from flask import Blueprint, request, jsonify, g
 
 from . import audit, users, wordlists
 from .config import DICTIONARY_FILE, FILE_MAP, MAX_WORD_LENGTH
+from .errors import PeticionInvalida, Prohibido, json_body
 
 lists_bp = Blueprint("lists", __name__)
 
@@ -28,8 +29,15 @@ def _is_admin():
 
 
 def _forbidden(message, kind, **extra):
+    """Registra el intento en la auditoría y lanza 403."""
     audit.log_event("forbidden", user=g.user["username"], action=kind, **extra)
-    return jsonify({"error": message}), 403
+    raise Prohibido(message)
+
+
+def _filepath(tipo):
+    if tipo not in FILE_MAP:
+        raise PeticionInvalida("Tipo inválido")
+    return FILE_MAP[tipo]
 
 
 def _get(filepath):
@@ -37,24 +45,23 @@ def _get(filepath):
 
 
 def _add(filepath, kind, tipo=None):
-    data = request.get_json(silent=True)
-    data = data if isinstance(data, dict) else {}
+    data = json_body(request)
     word = _read_word(data)
     if not word:
-        return jsonify({"error": "Palabra vacía"}), 400
+        raise PeticionInvalida("Palabra vacía")
     if len(word) > MAX_WORD_LENGTH:
-        return jsonify({"error": f"La palabra supera {MAX_WORD_LENGTH} caracteres"}), 400
+        raise PeticionInvalida(f"La palabra supera {MAX_WORD_LENGTH} caracteres")
 
     owner = g.user["username"]
     if data.get("global") or "owner" in data:
         if not _is_admin():
-            return _forbidden("Solo un administrador puede añadir palabras de otros", kind, tipo=tipo)
+            _forbidden("Solo un administrador puede añadir palabras de otros", kind, tipo=tipo)
         if data.get("global"):
             owner = None
         else:
             owner = users.normalize_username(data.get("owner"))
             if not users.get_user(owner):
-                return jsonify({"error": "El usuario indicado no existe"}), 400
+                raise PeticionInvalida("El usuario indicado no existe")
 
     added = wordlists.add_entry(filepath, word, owner)
     audit.log_event(f"{kind}_add", user=g.user["username"], tipo=tipo,
@@ -63,16 +70,15 @@ def _add(filepath, kind, tipo=None):
 
 
 def _remove(filepath, kind, tipo=None):
-    data = request.get_json(silent=True)
-    data = data if isinstance(data, dict) else {}
+    data = json_body(request)
     word = _read_word(data)
     if not word:
-        return jsonify({"error": "Palabra vacía"}), 400
+        raise PeticionInvalida("Palabra vacía")
 
     owner = wordlists.ANY
     if data.get("global") or "owner" in data:
         if not _is_admin():
-            return _forbidden("Solo un administrador puede eliminar palabras de otros", kind, tipo=tipo)
+            _forbidden("Solo un administrador puede eliminar palabras de otros", kind, tipo=tipo)
         owner = None if data.get("global") else users.normalize_username(data.get("owner"))
 
     removed, blocked = wordlists.remove_entries(
@@ -80,7 +86,7 @@ def _remove(filepath, kind, tipo=None):
     audit.log_event(f"{kind}_remove", user=g.user["username"], tipo=tipo,
                     word_len=len(word), removed=removed, blocked=blocked)
     if removed == 0 and blocked:
-        return _forbidden("Solo puedes eliminar tus propias palabras", kind, tipo=tipo)
+        _forbidden("Solo puedes eliminar tus propias palabras", kind, tipo=tipo)
     return jsonify({"message": "Eliminado", "removed": removed})
 
 
@@ -109,20 +115,14 @@ def remove_from_dictionary():
 
 @lists_bp.route('/get-list/<tipo>', methods=['GET'])
 def get_list(tipo):
-    if tipo not in FILE_MAP:
-        return jsonify({"error": "Tipo inválido"}), 400
-    return _get(FILE_MAP[tipo])
+    return _get(_filepath(tipo))
 
 
 @lists_bp.route('/add-to-list/<tipo>', methods=['POST'])
 def add_to_list(tipo):
-    if tipo not in FILE_MAP:
-        return jsonify({"error": "Tipo inválido"}), 400
-    return _add(FILE_MAP[tipo], "list", tipo)
+    return _add(_filepath(tipo), "list", tipo)
 
 
 @lists_bp.route('/remove-from-list/<tipo>', methods=['POST'])
 def remove_from_list(tipo):
-    if tipo not in FILE_MAP:
-        return jsonify({"error": "Tipo inválido"}), 400
-    return _remove(FILE_MAP[tipo], "list", tipo)
+    return _remove(_filepath(tipo), "list", tipo)

@@ -13,6 +13,7 @@ from datetime import timedelta
 from flask import Blueprint, request, jsonify, session, g
 
 from . import audit, users
+from .errors import DemasiadosIntentos, NoAutenticado, PeticionInvalida, Prohibido
 from .config import (
     SECRET_KEY_FILE, SESSION_HOURS, ALLOWED_ORIGINS,
     MAX_FAILED_LOGINS, LOCKOUT_MINUTES,
@@ -139,21 +140,19 @@ def login():
     password = data.get("password")
 
     if not username or not isinstance(password, str) or not password:
-        return jsonify({"error": "Introduce usuario y contraseña"}), 400
+        raise PeticionInvalida("Introduce usuario y contraseña")
 
     wait = seconds_locked(username)
     if wait:
         audit.log_event("login_blocked", user=username, retry_after=wait)
-        return jsonify({
-            "error": "Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
-            "retry_after": wait,
-        }), 429
+        raise DemasiadosIntentos("Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
+                                 retry_after=wait)
 
     user = users.check_credentials(username, password)
     if not user:
         register_failure(username)
         audit.log_event("login_fail", user=username)
-        return jsonify({"error": "Usuario o contraseña incorrectos"}), 401
+        raise NoAutenticado("Usuario o contraseña incorrectos")
 
     # Contraseña correcta pero cuenta desactivada: se le dice al titular el motivo.
     # No cuenta como intento fallido (no es un ataque de fuerza bruta).
@@ -213,7 +212,7 @@ def init_auth(app):
             origin = request.headers.get("Origin")
             if origin and origin not in ALLOWED_ORIGINS:
                 audit.log_event("origin_rejected", origin=origin, path=request.path)
-                return jsonify({"error": "Origen no permitido"}), 403
+                raise Prohibido("Origen no permitido")
 
         if request.endpoint in PUBLIC_ENDPOINTS:
             return None
@@ -224,7 +223,7 @@ def init_auth(app):
             return jsonify({"error": MSG_DISABLED_SESSION, "reason": reason}), 401
         if not user:
             audit.log_event("access_denied", path=request.path, method=request.method)
-            return jsonify({"error": "No autenticado"}), 401
+            raise NoAutenticado("No autenticado")
         g.user = users.public(user)
         return None
 

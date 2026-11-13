@@ -1,11 +1,11 @@
 """Punto de entrada del backend. Ejecutar con:  python backend.py"""
 import os
 
-from flask import Flask, jsonify
-from werkzeug.exceptions import HTTPException
+from flask import Flask
 
 from server import users
 from server.auth import init_auth
+from server.errors import register_error_handlers
 from server.routes_admin import admin_bp
 from server.routes_anonymize import anonymize_bp
 from server.routes_lists import lists_bp
@@ -26,19 +26,8 @@ app.register_blueprint(lists_bp)
 app.register_blueprint(admin_bp)
 
 
-# ============================================================
-# ERRORES (siempre JSON)
-# ============================================================
-
-@app.errorhandler(HTTPException)
-def _http_error(e):
-    return jsonify({"error": e.description or e.name}), e.code
-
-
-@app.errorhandler(Exception)
-def _unexpected_error(e):
-    app.logger.exception("Error no controlado")
-    return jsonify({"error": "Error interno del servidor"}), 500
+# Errores: siempre JSON, sin detalles internos (ver server/errors.py)
+register_error_handlers(app)
 
 
 # ============================================================
