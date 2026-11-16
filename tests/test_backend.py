@@ -112,11 +112,62 @@ def test_logout_cierra_la_sesion(env):
     assert c.get("/session").get_json() == {"authenticated": False}
 
 
-def test_usuario_desactivado_pierde_la_sesion(env):
+def test_usuario_desactivado_con_clave_correcta_recibe_el_motivo(env):
+    env.make_user("ana")
+    env.users.set_active("ana", False)
+    c = env.app.test_client()
+    r = c.post("/login", json={"username": "ana", "password": PASSWORD})
+    assert r.status_code == 403
+    assert r.get_json()["reason"] == "account_disabled" and "desactivada" in r.get_json()["error"]
+    assert c.get("/session").get_json() == {"authenticated": False}          # no abre sesión
+    assert "login_disabled" in [e["event"] for e in audit_events(env)]
+
+
+def test_usuario_desactivado_con_clave_incorrecta_recibe_el_mensaje_generico(env):
+    """El motivo solo se revela con la contraseña correcta: no sirve para descubrir usuarios."""
+    env.make_user("ana")
+    env.users.set_active("ana", False)
+    c = env.app.test_client()
+    desactivado = c.post("/login", json={"username": "ana", "password": "otra-cosa-larga"})
+    inexistente = c.post("/login", json={"username": "nadie", "password": "otra-cosa-larga"})
+    assert desactivado.status_code == inexistente.status_code == 401
+    assert desactivado.get_json() == inexistente.get_json()
+
+
+def test_login_de_cuenta_desactivada_no_cuenta_como_intento_fallido(env):
+    env.make_user("ana")
+    env.users.set_active("ana", False)
+    c = env.app.test_client()
+    for _ in range(env.config.MAX_FAILED_LOGINS + 1):
+        assert c.post("/login", json={"username": "ana", "password": PASSWORD}).status_code == 403
+    env.users.set_active("ana", True)
+    assert c.post("/login", json={"username": "ana", "password": PASSWORD}).status_code == 200
+
+
+def test_usuario_desactivado_pierde_la_sesion_y_se_le_explica(env):
     c = env.login("ana")
     env.users.set_active("ana", False)
-    r = env.app.test_client().post("/login", json={"username": "ana", "password": PASSWORD})
-    assert r.status_code == 401
+    r = c.post("/anonymize-regex", json={"text": "hola"})
+    assert r.status_code == 401 and r.get_json()["reason"] == "account_disabled"
+    # La sesión ya se ha cerrado: las siguientes peticiones son un 401 normal
+    r = c.post("/anonymize-regex", json={"text": "hola"})
+    assert r.status_code == 401 and "reason" not in r.get_json()
+
+
+def test_session_explica_que_la_cuenta_se_ha_desactivado(env):
+    c = env.login("ana")
+    env.users.set_active("ana", False)
+    r = c.get("/session").get_json()
+    assert r["authenticated"] is False and r["reason"] == "account_disabled"
+    assert c.get("/session").get_json() == {"authenticated": False}
+
+
+def test_sesion_con_contrasena_cambiada_no_revela_motivo(env):
+    """Si además cambió la contraseña, la sesión vieja ya no prueba ser del titular."""
+    c = env.login("ana")
+    env.users.set_password("ana", "otra-contraseña-2")
+    env.users.set_active("ana", False)
+    assert c.get("/session").get_json() == {"authenticated": False}
 
 
 def test_cambiar_la_contrasena_cierra_las_sesiones_abiertas(env):
@@ -187,6 +238,8 @@ def test_cli_manage_users(env, monkeypatch, capsys):
     assert env.users.get_user("script")["role"] == "admin"
     monkeypatch.setattr(sys, "stdin", io.StringIO("corta\n"))
     assert manage_users.main(["add", "otro", "--password-stdin"]) == 1       # contraseña corta
+    assert manage_users.main(["disable", "script"]) == 1                     # es el único admin
+    env.make_user("jefa", role="admin")
     assert manage_users.main(["disable", "script"]) == 0
     assert env.users.get_user("script")["active"] is False
     assert manage_users.main(["list"]) == 0
@@ -359,3 +412,171 @@ def test_read_events_ignora_lineas_danadas(env):
         f.write("{linea rota\n")
     env.audit.log_event("dos")
     assert [e["event"] for e in env.audit.read_events()] == ["uno", "dos"]
+
+
+# ------------------------------------------------------------
+# Panel de administración — usuarios
+# ------------------------------------------------------------
+
+ADMIN_POSTS = [
+    ("/admin/users", {"username": "nuevo", "password": PASSWORD, "role": "user"}),
+    ("/admin/users/ana/role", {"role": "admin"}),
+    ("/admin/users/ana/active", {"active": False}),
+    ("/admin/users/ana/password", {"password": "otra-contraseña-2"}),
+]
+
+
+def test_un_usuario_normal_no_accede_al_panel_admin(env):
+    c = env.login("ana")
+    assert c.get("/admin/users").status_code == 403
+    for path, body in ADMIN_POSTS:
+        assert c.post(path, json=body).status_code == 403, path
+    assert env.users.get_user("ana")["role"] == "user"          # nada ha cambiado
+    assert env.users.get_user("nuevo") is None
+    prohibidos = [e for e in audit_events(env) if e["event"] == "forbidden"]
+    assert len(prohibidos) == 1 + len(ADMIN_POSTS) and prohibidos[0]["action"] == "admin"
+
+
+def test_admin_lista_usuarios_sin_hashes(env):
+    c = env.login("jefa", role="admin")
+    env.make_user("ana")
+    r = c.get("/admin/users")
+    assert r.status_code == 200
+    assert [u["username"] for u in r.get_json()] == ["ana", "jefa"]
+    assert "password_hash" not in r.get_data(as_text=True) and '"pv"' not in r.get_data(as_text=True)
+
+
+def test_admin_crea_y_gestiona_usuarios(env):
+    c = env.login("jefa", role="admin")
+    r = c.post("/admin/users", json={"username": "Luis", "password": PASSWORD, "role": "user"})
+    assert r.status_code == 200 and "luis" in [u["username"] for u in r.get_json()["users"]]
+
+    assert c.post("/admin/users/luis/role", json={"role": "admin"}).status_code == 200
+    assert env.users.get_user("luis")["role"] == "admin"
+
+    assert c.post("/admin/users/luis/active", json={"active": False}).status_code == 200
+    assert env.users.get_user("luis")["active"] is False
+    assert c.post("/admin/users/luis/active", json={"active": True}).status_code == 200
+    assert env.users.get_user("luis")["active"] is True
+
+
+def test_admin_cambia_la_contrasena_y_cierra_la_sesion_del_usuario(env):
+    c = env.login("jefa", role="admin")
+    luis = env.login("luis")
+    assert c.post("/admin/users/luis/password", json={"password": "nueva-clave-segura"}).status_code == 200
+    assert luis.get("/session").get_json() == {"authenticated": False}
+    r = env.app.test_client().post("/login", json={"username": "luis", "password": "nueva-clave-segura"})
+    assert r.status_code == 200
+
+
+def test_admin_validaciones_devuelven_400_con_mensaje(env):
+    c = env.login("jefa", role="admin")
+    env.make_user("ana")
+    casos = [
+        ("/admin/users", {"username": "ana", "password": PASSWORD}),           # ya existe
+        ("/admin/users", {"username": "x", "password": PASSWORD}),             # nombre inválido
+        ("/admin/users", {"username": "otro", "password": "corta"}),           # contraseña corta
+        ("/admin/users", {"username": "otro", "password": PASSWORD, "role": "root"}),
+        ("/admin/users/ana/role", {"role": "root"}),
+        ("/admin/users/ana/active", {"active": "no"}),
+        ("/admin/users/ana/password", {"password": "corta"}),
+        ("/admin/users/nadie/role", {"role": "admin"}),                        # no existe
+    ]
+    for path, body in casos:
+        r = c.post(path, json=body)
+        assert r.status_code == 400 and r.get_json()["error"], (path, body)
+    assert c.post("/admin/users", data="no es json", content_type="text/plain").status_code == 400
+
+
+def test_el_admin_no_puede_quitarse_permisos_a_si_mismo(env):
+    c = env.login("jefa", role="admin")
+    env.make_user("otra", role="admin")                     # aunque haya otro admin
+    assert c.post("/admin/users/jefa/role", json={"role": "user"}).status_code == 400
+    assert c.post("/admin/users/jefa/active", json={"active": False}).status_code == 400
+    assert env.users.get_user("jefa")["role"] == "admin" and env.users.get_user("jefa")["active"]
+
+
+def test_siempre_queda_al_menos_un_admin_activo(env):
+    env.make_user("jefa", role="admin")
+    with pytest.raises(env.users.UserError):
+        env.users.set_role("jefa", "user")
+    with pytest.raises(env.users.UserError):
+        env.users.set_active("jefa", False)
+    env.make_user("otra", role="admin")
+    env.users.set_active("jefa", False)                     # ahora sí: queda "otra"
+    with pytest.raises(env.users.UserError):
+        env.users.set_role("otra", "user")
+    assert env.users.get_user("otra")["role"] == "admin"
+
+
+def test_auditoria_del_panel_registra_objetivo_sin_contrasenas(env):
+    c = env.login("jefa", role="admin")
+    c.post("/admin/users", json={"username": "luis", "password": "clave-secreta-luis"})
+    c.post("/admin/users/luis/password", json={"password": "otra-clave-secreta"})
+    c.post("/admin/users/luis/role", json={"role": "admin"})
+    c.post("/admin/users/luis/active", json={"active": False})
+    eventos = [e for e in audit_events(env) if e["event"].startswith("admin_")]
+    assert [e["event"] for e in eventos] == [
+        "admin_user_create", "admin_user_password", "admin_user_role", "admin_user_active"]
+    assert all(e["user"] == "jefa" and e["target"] == "luis" for e in eventos)
+    texto = (env.data / "audit.jsonl").read_text(encoding="utf-8")
+    assert "clave-secreta-luis" not in texto and "otra-clave-secreta" not in texto
+
+
+def test_los_cambios_del_admin_afectan_al_instante_a_la_sesion_del_usuario(env):
+    c = env.login("jefa", role="admin")
+    luis = env.login("luis")
+    assert luis.get("/admin/users").status_code == 403
+    c.post("/admin/users/luis/role", json={"role": "admin"})
+    assert luis.get("/admin/users").status_code == 200       # el rol se lee en cada petición
+    c.post("/admin/users/luis/active", json={"active": False})
+    assert luis.get("/admin/users").status_code == 401       # desactivado: pierde la sesión
+
+
+# ------------------------------------------------------------
+# Panel de administración — estadísticas
+# ------------------------------------------------------------
+
+def _set_created(env, name, value):
+    """Cambia la fecha de alta guardada en users.json (para simular cuentas antiguas)."""
+    path = env.data / "users.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["users"][name]["created"] = value
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_un_usuario_normal_no_ve_las_estadisticas(env):
+    c = env.login("ana")
+    assert c.get("/admin/stats").status_code == 403
+    assert [e["action"] for e in audit_events(env) if e["event"] == "forbidden"] == ["admin"]
+
+
+def test_estadisticas_resumen_de_usuarios(env):
+    c = env.login("jefa", role="admin")
+    env.make_user("otra", role="admin")
+    env.make_user("ana")
+    env.make_user("luis")
+    env.make_user("inactivo")
+    env.users.set_active("inactivo", False)
+    env.users.set_active("otra", False)                      # admin desactivada: no cuenta
+    _set_created(env, "luis", "2020-01-01T00:00:00Z")       # alta antigua: no es nueva
+    _set_created(env, "ana", "fecha-rota")                   # dato dañado: se ignora
+
+    r = c.get("/admin/stats")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["period_days"] == env.config.STATS_PERIOD_DAYS
+    assert body["users"] == {
+        "total": 5, "active": 3, "inactive": 2, "active_admins": 1, "new": 3,
+    }
+
+
+def test_estadisticas_altas_nuevas_respetan_el_periodo(env):
+    from datetime import datetime, timedelta, timezone
+    env.make_user("ana")
+    env.make_user("luis")
+    ahora = datetime.now(timezone.utc)
+    _set_created(env, "ana", (ahora - timedelta(days=29)).isoformat())
+    _set_created(env, "luis", (ahora - timedelta(days=31)).isoformat())
+    assert env.stats.summary(now=ahora)["users"]["new"] == 1
+    assert env.stats.summary(now=ahora.replace(tzinfo=None))["users"]["new"] == 1   # sin zona: UTC

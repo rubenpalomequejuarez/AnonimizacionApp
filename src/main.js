@@ -12,6 +12,7 @@ import './ui/theme.js'
 import './ui/contextMenu.js'
 import './ui/modals.js'
 import './ui/settings.js'
+import './ui/admin.js'
 
 import { iniciarSesion } from './auth.js'
 

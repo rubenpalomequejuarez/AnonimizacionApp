@@ -100,17 +100,35 @@ def reset_lockouts():
 # SESIÓN
 # ============================================================
 
-def current_user():
-    """Usuario de la sesión, o None. Se revalida contra users.json en cada petición,
-    de modo que desactivar a un usuario o cambiarle la contraseña cierra su sesión."""
+# Motivo que se comunica al usuario cuando su cuenta está desactivada. Solo se revela a
+# quien demuestra ser el titular (contraseña correcta o sesión válida): así no sirve
+# para averiguar qué nombres de usuario existen.
+ACCOUNT_DISABLED = "account_disabled"
+MSG_DISABLED_LOGIN   = "Tu cuenta está desactivada. Contacta con un administrador."
+MSG_DISABLED_SESSION = "Tu cuenta ha sido desactivada. Contacta con un administrador."
+
+
+def _session_user():
+    """(usuario, motivo) de la sesión. Se revalida contra users.json en cada petición,
+    de modo que desactivar a un usuario o cambiarle la contraseña cierra su sesión.
+
+    motivo = ACCOUNT_DISABLED si la sesión era válida pero la cuenta se ha desactivado;
+    None en cualquier otro caso.
+    """
     uid = session.get("uid")
     if not uid:
-        return None
+        return None, None
     user = users.get_user(uid)
-    if not user or not user["active"] or session.get("pv") != user["pv"]:
-        session.clear()
-        return None
-    return user
+    pv_ok = bool(user) and session.get("pv") == user["pv"]
+    if pv_ok and user["active"]:
+        return user, None
+    session.clear()
+    return None, (ACCOUNT_DISABLED if pv_ok else None)
+
+
+def current_user():
+    """Usuario de la sesión, o None."""
+    return _session_user()[0]
 
 
 @auth_bp.route("/login", methods=["POST"])
@@ -131,11 +149,17 @@ def login():
             "retry_after": wait,
         }), 429
 
-    user = users.verify_login(username, password)
+    user = users.check_credentials(username, password)
     if not user:
         register_failure(username)
         audit.log_event("login_fail", user=username)
         return jsonify({"error": "Usuario o contraseña incorrectos"}), 401
+
+    # Contraseña correcta pero cuenta desactivada: se le dice al titular el motivo.
+    # No cuenta como intento fallido (no es un ataque de fuerza bruta).
+    if not user["active"]:
+        audit.log_event("login_disabled", user=user["username"])
+        return jsonify({"error": MSG_DISABLED_LOGIN, "reason": ACCOUNT_DISABLED}), 403
 
     clear_failures(username)
     session.clear()
@@ -148,7 +172,9 @@ def login():
 
 @auth_bp.route("/session", methods=["GET"])
 def session_status():
-    user = current_user()
+    user, reason = _session_user()
+    if reason == ACCOUNT_DISABLED:
+        return jsonify({"authenticated": False, "reason": reason, "error": MSG_DISABLED_SESSION})
     if not user:
         return jsonify({"authenticated": False})
     return jsonify({"authenticated": True, "user": users.public(user)})
@@ -192,7 +218,10 @@ def init_auth(app):
         if request.endpoint in PUBLIC_ENDPOINTS:
             return None
 
-        user = current_user()
+        user, reason = _session_user()
+        if reason == ACCOUNT_DISABLED:
+            audit.log_event("access_denied", path=request.path, method=request.method, reason=reason)
+            return jsonify({"error": MSG_DISABLED_SESSION, "reason": reason}), 401
         if not user:
             audit.log_event("access_denied", path=request.path, method=request.method)
             return jsonify({"error": "No autenticado"}), 401

@@ -6,6 +6,7 @@ from werkzeug.exceptions import HTTPException
 
 from server import users
 from server.auth import init_auth
+from server.routes_admin import admin_bp
 from server.routes_anonymize import anonymize_bp
 from server.routes_lists import lists_bp
 
@@ -22,6 +23,7 @@ init_auth(app)
 
 app.register_blueprint(anonymize_bp)
 app.register_blueprint(lists_bp)
+app.register_blueprint(admin_bp)
 
 
 # ============================================================

@@ -1,6 +1,7 @@
 import { state } from './state.js'
 import { fetchApiStatus, setUnauthorizedHandler } from './api.js'
 import { reiniciarVisor } from './pdf.js'
+import { actualizarVisibilidadAdmin, limpiarAdmin } from './ui/admin.js'
 
 // ===========================================
 // LOGIN Y SESIÓN
@@ -17,7 +18,7 @@ const cajaError  = document.getElementById('login-error')
 const botonEnvio = document.getElementById('login-enviar')
 const chipUser   = document.getElementById('usuario-actual')
 
-const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes']
+const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin']
 
 function mostrarClave(visible) {
   campoClave.type = visible ? 'text' : 'password'
@@ -51,6 +52,7 @@ function limpiarDatosLocales() {
     if (modal) modal.style.display = 'none'
   })
   document.getElementById('lista-diccionario').innerHTML = ''
+  limpiarAdmin()
   state.usuario = null
 }
 
@@ -80,6 +82,7 @@ function entrarEnApp(user) {
     chipUser.append(rol)
   }
   chipUser.title = `Sesión iniciada como ${user.username}`
+  actualizarVisibilidadAdmin(user)
 
   setEstado('app')
 }
@@ -90,14 +93,20 @@ export async function iniciarSesion() {
   try {
     const { data } = await fetchApiStatus('/session', null, { silent401: true })
     if (data && data.authenticated) { entrarEnApp(data.user); return }
-    mostrarLogin()
+    mostrarLogin(mensajeCuentaDesactivada(data))
   } catch {
     mostrarLogin('No se puede conectar con el servidor. ¿Está en marcha el backend?')
   }
 }
 
-// Cualquier 401 posterior (sesión caducada, usuario desactivado...) devuelve al login
-setUnauthorizedHandler(() => mostrarLogin('La sesión ha caducado. Vuelve a iniciar sesión.'))
+// Si el servidor indica que la cuenta se ha desactivado, devuelve su mensaje; si no, cadena vacía.
+function mensajeCuentaDesactivada(data) {
+  return (data?.reason === 'account_disabled' && data.error) || ''
+}
+
+// Cualquier 401 posterior devuelve al login, explicando si es porque la cuenta se ha desactivado
+setUnauthorizedHandler(data =>
+  mostrarLogin(mensajeCuentaDesactivada(data) || 'La sesión ha caducado. Vuelve a iniciar sesión.'))
 
 // Procesa el envío del formulario de login y muestra errores según la respuesta.
 formulario.addEventListener('submit', async (e) => {

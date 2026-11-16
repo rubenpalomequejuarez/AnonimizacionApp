@@ -166,6 +166,86 @@
   </div>
 </div>
 
+<!-- MODAL ADMINISTRACIÓN (solo admins; el servidor rechaza con 403 a cualquier otro) -->
+<div id="modal-admin" class="modal-admin">
+  <div class="contenedor-modal-admin" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-admin">
+    <div class="encabezado-modal-ajustes">
+      <h2 id="titulo-modal-admin" class="titulo-modal-ajustes">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Administración
+      </h2>
+      <button id="cerrar-admin" class="boton-cerrar-modal" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <!-- Pestañas: las de fases futuras se muestran quitando `hidden` -->
+    <div class="pestanas-admin" role="tablist">
+      <button class="pestana-admin activa" role="tab" aria-selected="true" id="pestana-admin-usuarios" aria-controls="panel-admin-usuarios" data-panel="panel-admin-usuarios">Usuarios</button>
+      <button class="pestana-admin" role="tab" aria-selected="false" id="pestana-admin-estadisticas" aria-controls="panel-admin-estadisticas" data-panel="panel-admin-estadisticas">Estadísticas</button>
+      <button class="pestana-admin" role="tab" aria-selected="false" id="pestana-admin-palabras" aria-controls="panel-admin-palabras" data-panel="panel-admin-palabras" hidden>Palabras</button>
+    </div>
+
+    <!-- PANEL: USUARIOS -->
+    <section id="panel-admin-usuarios" class="panel-admin" role="tabpanel" aria-labelledby="pestana-admin-usuarios">
+      <div class="seccion-ajustes">
+        <h3 class="subtitulo-ajustes">Usuarios</h3>
+        <div class="tabla-admin-contenedor">
+          <table class="tabla-admin">
+            <thead>
+              <tr><th>Usuario</th><th>Rol</th><th>Activo</th><th>Creado</th><th>Contraseña</th></tr>
+            </thead>
+            <tbody id="tabla-usuarios"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="seccion-ajustes">
+        <h3 class="subtitulo-ajustes">Nuevo usuario</h3>
+        <form id="form-nuevo-usuario" class="form-admin" novalidate>
+          <label>Usuario
+            <input name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+          </label>
+          <label>Contraseña
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <label>Repetir contraseña
+            <input name="confirm" type="password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <label>Rol
+            <select name="role">
+              <option value="user">user</option>
+              <option value="admin">admin</option>
+            </select>
+          </label>
+          <button type="submit" class="boton-admin-primario">Crear usuario</button>
+        </form>
+      </div>
+
+      <div id="seccion-reset-clave" class="seccion-ajustes" hidden>
+        <h3 class="subtitulo-ajustes">Restablecer contraseña de <span id="reset-clave-usuario"></span></h3>
+        <form id="form-reset-clave" class="form-admin" novalidate>
+          <label>Nueva contraseña
+            <input name="password" type="password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <label>Repetir contraseña
+            <input name="confirm" type="password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <button type="submit" class="boton-admin-primario">Guardar contraseña</button>
+          <button type="button" id="cancelar-reset-clave" class="boton-admin-secundario">Cancelar</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- PANEL: ESTADÍSTICAS (las tarjetas las genera src/ui/adminStats.js) -->
+    <section id="panel-admin-estadisticas" class="panel-admin" role="tabpanel" aria-labelledby="pestana-admin-estadisticas" hidden>
+      <div class="seccion-ajustes">
+        <h3 class="subtitulo-ajustes">Resumen de usuarios</h3>
+        <div id="tarjetas-estadisticas" class="tarjetas-estadisticas" aria-live="polite"></div>
+      </div>
+    </section>
+    <section id="panel-admin-palabras" class="panel-admin" role="tabpanel" aria-labelledby="pestana-admin-palabras" hidden></section>
+  </div>
+</div>
+
 <!-- HEADER -->
 <header class="encabezado-sitio">
   <div class="header-marca">
@@ -208,6 +288,10 @@
     <button id="boton-ajustes" class="boton">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Ajustes
+    </button>
+    <button id="boton-admin" class="boton" hidden>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Administración
     </button>
     <span id="usuario-actual" class="usuario-actual"></span>
     <button id="boton-salir" class="boton">

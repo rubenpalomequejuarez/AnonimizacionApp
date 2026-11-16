@@ -74,6 +74,9 @@ MAX_PASSWORD_LENGTH = 1024
 MAX_FAILED_LOGINS = 5
 LOCKOUT_MINUTES   = 15
 
+# Periodo (en días) que cubren las estadísticas del panel de administración
+STATS_PERIOD_DAYS = 30
+
 # Longitud máxima de una palabra de diccionario / lista
 MAX_WORD_LENGTH = 200
 

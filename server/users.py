@@ -114,13 +114,21 @@ def create_user(username, password, role="user"):
     return name
 
 
+def _is_active_admin(raw):
+    return raw.get("role", "user") == "admin" and bool(raw.get("active", True))
+
+
 def _update(username, **changes):
     name = normalize_username(username)
     with _lock:
         users = _read()
         if name not in users:
             raise UserError(f"El usuario '{name}' no existe")
+        was_admin = _is_active_admin(users[name])
         users[name].update(changes)
+        # Nunca dejar el sistema sin administradores (aplica también al CLI)
+        if was_admin and not any(_is_active_admin(r) for r in users.values()):
+            raise UserError("Debe quedar al menos un administrador activo")
         _write(users)
 
 
@@ -139,10 +147,20 @@ def set_active(username, active):
     _update(username, active=bool(active))
 
 
-def verify_login(username, password):
-    """Devuelve el usuario si las credenciales son correctas y está activo; si no, None."""
+def check_credentials(username, password):
+    """Devuelve el usuario si la contraseña es correcta, esté activo o no; si no, None.
+
+    Siempre se verifica un hash (el ficticio si el usuario no existe) para que el
+    tiempo de respuesta no delate qué usuarios existen.
+    """
     if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD_LENGTH:
         return None
     user = get_user(username)
     ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
-    return user if (user and ok and user["active"]) else None
+    return user if (user and ok) else None
+
+
+def verify_login(username, password):
+    """Devuelve el usuario si las credenciales son correctas y está activo; si no, None."""
+    user = check_credentials(username, password)
+    return user if (user and user["active"]) else None

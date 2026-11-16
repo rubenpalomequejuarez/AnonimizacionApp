@@ -2,6 +2,10 @@
    VARIABLES Y RESET
    ============================================================ */
 
+/* El atributo hidden debe ganar siempre, aunque la clase del elemento fije un display
+   (p. ej. .boton es inline-flex y sin esto el botón de Administración se vería). */
+[hidden] { display: none !important; }
+
 :root {
   color-scheme: light;
   --verde-ja:       #087021;
@@ -486,7 +490,8 @@ body.oscuro .ayuda-nota { background: #3b2b12; border-color: #a16207; color: #fd
 
 .modal-revision,
 .modal-diccionario,
-.modal-ajustes {
+.modal-ajustes,
+.modal-admin {
   display: none;
   position: fixed;
   inset: 0;
@@ -663,7 +668,8 @@ body.oscuro .titulo-modal-diccionario { color: #e2e8f0; }
    MODAL AJUSTES
    ============================================================ */
 
-.contenedor-modal-ajustes {
+.contenedor-modal-ajustes,
+.contenedor-modal-admin {
   background: white;
   width: 520px;
   max-width: 92%;
@@ -674,7 +680,8 @@ body.oscuro .titulo-modal-diccionario { color: #e2e8f0; }
   box-shadow: 0 20px 60px rgba(0,0,0,0.2);
 }
 
-body.oscuro .contenedor-modal-ajustes { background: #1e293b; }
+body.oscuro .contenedor-modal-ajustes,
+body.oscuro .contenedor-modal-admin { background: #1e293b; }
 
 .encabezado-modal-ajustes {
   display: flex;
@@ -1278,3 +1285,180 @@ body.oscuro * { scrollbar-color: #64748b transparent; }
   .navegacion-acciones .boton { padding: 6px 8px; font-size: 12px; }
   .contenedor-visor { height: auto; min-height: calc(100vh - 120px); }
 }
+
+
+/* ============================================================
+   MODAL ADMINISTRACIÓN
+   Reutiliza encabezado y secciones del modal de ajustes.
+   ============================================================ */
+
+/* Base compartida con .contenedor-modal-ajustes; aquí solo lo que cambia */
+.contenedor-modal-admin {
+  width: 820px;
+  max-width: 94%;
+  max-height: 88vh;
+}
+
+.pestanas-admin {
+  display: flex;
+  gap: 4px;
+  margin: -8px 0 20px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.pestana-admin {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  font-family: var(--fuente);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gris-texto);
+  cursor: pointer;
+}
+
+.pestana-admin:hover { color: var(--verde-ja); }
+.pestana-admin.activa { color: var(--verde-ja); border-bottom-color: var(--verde-ja); }
+body.oscuro .pestana-admin.activa,
+body.oscuro .pestana-admin:hover { color: #4ade80; border-bottom-color: #4ade80; }
+
+.tabla-admin-contenedor { overflow-x: auto; }
+
+.tabla-admin {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.tabla-admin th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gris-texto);
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--borde);
+}
+
+.tabla-admin td {
+  padding: 8px;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: middle;
+}
+
+.tabla-admin select {
+  font-family: var(--fuente);
+  font-size: 13px;
+  padding: 3px 6px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+.tabla-admin input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--verde-ja); cursor: pointer; }
+.tabla-admin :disabled { cursor: not-allowed; opacity: 0.55; }
+.fila-inactiva td { color: #94a3b8; }
+.celda-vacia { color: #64748b; text-align: center; }
+
+.form-admin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.form-admin label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+
+.form-admin input,
+.form-admin select {
+  font-family: var(--fuente);
+  font-size: 13.5px;
+  padding: 7px 9px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+.form-admin input:focus,
+.form-admin select:focus { outline: 2px solid var(--verde-ja-medio); border-color: var(--verde-ja); }
+
+.boton-admin-primario,
+.boton-admin-secundario {
+  font-family: var(--fuente);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: var(--radio);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.boton-admin-primario {
+  background: var(--verde-ja);
+  color: white;
+  border: 1px solid var(--verde-ja-oscuro);
+}
+
+.boton-admin-primario:hover { background: var(--verde-ja-oscuro); }
+
+.boton-admin-secundario {
+  background: none;
+  color: var(--verde-ja);
+  border: 1px solid var(--borde);
+}
+
+.boton-admin-secundario:hover { background: var(--verde-ja-claro); }
+body.oscuro .boton-admin-secundario { color: #4ade80; }
+
+
+/* ============================================================
+   ADMINISTRACIÓN — ESTADÍSTICAS (fila de tarjetas con cifras)
+   La cifra va en el color de texto normal; la etiqueta y la nota, atenuadas.
+   ============================================================ */
+
+.tarjetas-estadisticas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.tarjeta-estadistica {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+}
+
+body.oscuro .tarjeta-estadistica { background: var(--gris-claro); }
+
+.tarjeta-etiqueta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gris-texto);
+}
+
+.tarjeta-valor {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.tarjeta-nota { font-size: 11.5px; color: #64748b; }
+body.oscuro .tarjeta-nota { color: #94a3b8; }

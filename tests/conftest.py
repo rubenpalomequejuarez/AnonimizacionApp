@@ -40,6 +40,7 @@ def env(tmp_path, monkeypatch):
         audit=importlib.import_module("server.audit"),
         auth=importlib.import_module("server.auth"),
         config=importlib.import_module("server.config"),
+        stats=importlib.import_module("server.stats"),
     )
     ns.auth.reset_lockouts()
 

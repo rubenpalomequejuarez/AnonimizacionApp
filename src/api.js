@@ -28,7 +28,7 @@ export async function fetchApiStatus(endpoint, body = null, { silent401 = false 
   try { data = await res.json() } catch { data = null }
 
   if (res.status === 401 && !silent401) {
-    alNoAutenticado()
+    alNoAutenticado(data)   // data puede traer el motivo (p. ej. cuenta desactivada)
     throw new SesionCaducada()
   }
   return { ok: res.ok, status: res.status, data }

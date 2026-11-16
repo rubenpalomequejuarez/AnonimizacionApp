@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Gestión de usuarios desde la línea de comandos (hasta que exista el panel de admin).
+"""Gestión de usuarios desde la línea de comandos.
+
+Para el día a día existe el panel de Administración en la web; este script sigue
+siendo necesario para crear el primer admin y como respaldo.
+Siempre debe quedar al menos un administrador activo (también se aplica aquí).
 
 Ejemplos:
   python manage_users.py add ana --role admin      # pide la contraseña sin mostrarla
