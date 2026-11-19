@@ -17,6 +17,6 @@ try:
     import spacy
     nlp = spacy.load("es_core_news_lg")
     print("✅ spaCy cargado")
-except Exception:
+except Exception as e:
     nlp = None
-    print("⚠️ spaCy no disponible")
+    print(f"⚠️ spaCy no disponible: {e}")
