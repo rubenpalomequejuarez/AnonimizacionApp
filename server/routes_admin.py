@@ -14,11 +14,14 @@ Usuarios:
 Estadísticas:
   GET  /admin/stats                     -> resumen del periodo (STATS_PERIOD_DAYS)
 
+Recursos de los contenedores (datos de cAdvisor guardados en Prometheus):
+  GET  /admin/resources                 -> CPU y memoria de api y web
+
 Nunca se registra la contraseña en la auditoría.
 """
 from flask import Blueprint, request, jsonify, g
 
-from . import audit, stats, users
+from . import audit, resources, stats, users
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -115,3 +118,12 @@ def set_password(name):
 @admin_bp.route("/stats", methods=["GET"])
 def get_stats():
     return jsonify(stats.summary())
+
+
+# ============================================================
+# RUTAS API — RECURSOS DE LOS CONTENEDORES
+# ============================================================
+
+@admin_bp.route("/resources", methods=["GET"])
+def get_resources():
+    return jsonify(resources.summary())

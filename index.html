@@ -388,6 +388,18 @@
   </section>
 </main>
 
+<!-- MONITOR DE RECURSOS (solo admins). Una fila por contenedor (api, web): las genera
+     src/ui/resourceMonitor.js con GET /admin/resources (datos de cAdvisor + Prometheus). -->
+<div id="monitor-recursos" class="monitor-recursos" role="group" aria-label="Uso de recursos de los contenedores" hidden>
+  <div class="monitor-tabla">
+    <span></span>
+    <span class="monitor-columna">CPU</span>
+    <span class="monitor-columna">RAM</span>
+    <div id="monitor-filas" class="monitor-filas"></div>
+  </div>
+  <p id="monitor-aviso" class="monitor-aviso" hidden></p>
+</div>
+
 <input type="file" id="entrada-archivo" accept="application/pdf" hidden />
 </body>
 </html> 

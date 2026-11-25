@@ -7,8 +7,13 @@ services:
       FLASK_DEBUG: "0"
       FLASK_HOST: 0.0.0.0
       HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
+      ANON_ALLOWED_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+      # Monitor de recursos (solo admins): el backend consulta a Prometheus dentro de la red de Docker
+      ANON_PROMETHEUS_URL: http://prometheus:9090
+      ANON_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
     ports:
-      - "127.0.0.1:5000:5000"
+      # Por defecto solo localhost. Para abrirlo a la red: BIND_HOST=0.0.0.0
+      - "${BIND_HOST:-127.0.0.1}:5000:5000"
     volumes:
       - .:/app
       - huggingface_cache:/root/.cache/huggingface
@@ -30,7 +35,7 @@ services:
     environment:
       API_PROXY_TARGET: http://api:5000
     ports:
-      - "127.0.0.1:5173:5173"
+      - "${BIND_HOST:-127.0.0.1}:5173:5173"
     volumes:
       - ./src:/app/src:ro
       - ./public:/app/public:ro
@@ -41,5 +46,38 @@ services:
       api:
         condition: service_healthy
 
+  # ============================================================
+  # MONITORIZACIÓN: cAdvisor mide los contenedores y Prometheus guarda las métricas.
+  # Sin `ports:` a propósito: ninguno de los dos tiene login, solo los consulta el backend.
+  # ============================================================
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.61.0   # ≥ 0.61: soporta el almacén containerd de Docker Desktop
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+      - --allow_dynamic_housekeeping=false   # ritmo fijo de 10 s aunque el contenedor esté en reposo
+      - --enable_metrics=cpu,memory
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service,com.docker.compose.oneoff
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  prometheus:
+    image: prom/prometheus:v3.5.0            # versión LTS
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      - cadvisor
+
 volumes:
   huggingface_cache:
+  prometheus_data:

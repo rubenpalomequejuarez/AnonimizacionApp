@@ -2,6 +2,7 @@ import { state } from '../state.js'
 import { fetchApi, fetchApiStatus } from '../api.js'
 import { mostrarToast } from './toast.js'
 import { renderEstadisticas, limpiarEstadisticas } from './adminStats.js'
+import { iniciarMonitor, detenerMonitor } from './resourceMonitor.js'
 
 // ===========================================
 // PANEL DE ADMINISTRACIÓN
@@ -24,9 +25,13 @@ const MIN_CLAVE = 8
 const ROLES     = ['user', 'admin']
 let usuarioReset = null   // usuario cuya contraseña se está restableciendo
 
-// Muestra el botón de administración solo a los admins (lo llama auth.js al entrar).
+// Muestra el botón de administración y el monitor de recursos solo a los admins
+// (lo llama auth.js al entrar).
 export function actualizarVisibilidadAdmin(user) {
-  botonAdmin.hidden = user?.role !== 'admin'
+  const esAdmin = user?.role === 'admin'
+  botonAdmin.hidden = !esAdmin
+  if (esAdmin) iniciarMonitor()
+  else detenerMonitor()
 }
 
 // Al salir o caducar la sesión: cierra el panel y borra datos y contraseñas escritas,
@@ -37,6 +42,7 @@ export function limpiarAdmin() {
   limpiarEstadisticas()
   marcarPestana(pestanas[0])   // el siguiente admin que entre empieza en la primera pestaña
   botonAdmin.hidden = true
+  detenerMonitor()
 }
 
 // ===========================================

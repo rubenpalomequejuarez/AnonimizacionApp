@@ -1,3 +1,4 @@
+import io
 import json
 import re
 import stat
@@ -580,3 +581,212 @@ def test_estadisticas_altas_nuevas_respetan_el_periodo(env):
     _set_created(env, "luis", (ahora - timedelta(days=31)).isoformat())
     assert env.stats.summary(now=ahora)["users"]["new"] == 1
     assert env.stats.summary(now=ahora.replace(tzinfo=None))["users"]["new"] == 1   # sin zona: UTC
+
+
+# ------------------------------------------------------------
+# Recursos de los contenedores (Prometheus simulado: no hace falta Docker)
+# ------------------------------------------------------------
+
+MiB, GiB = 2**20, 2**30
+
+
+def _fake_prometheus(env, monkeypatch, *, cores=4, mem_total=8 * GiB, cpu=None, quota=None,
+                     mem=None, mem_limit=None, caido=False, proyecto="proyecto"):
+    """Sustituye resources.query() por respuestas fijas. Devuelve la lista de consultas PromQL hechas.
+
+    cpu / quota / mem / mem_limit: {servicio: valor}, como los devolvería Prometheus.
+    """
+    res = env.resources
+    monkeypatch.setattr(res, "PROMETHEUS_URL", "http://prometheus:9090")
+    monkeypatch.setattr(res, "COMPOSE_PROJECT", proyecto)
+    consultas = []
+
+    def por_servicio(datos):
+        return [({res.SERVICE_LABEL: s}, float(v)) for s, v in (datos or {}).items()]
+
+    def query(promql, url=None, timeout=None):
+        consultas.append(promql)
+        if caido:
+            raise res.PrometheusError("conexión rechazada")
+        if promql == "max(machine_cpu_cores)":
+            return [({}, float(cores))] if cores else []
+        if promql == "max(machine_memory_bytes)":
+            return [({}, float(mem_total))] if mem_total else []
+        for metrica, datos in (("container_cpu_usage_seconds_total", cpu),
+                               ("container_spec_cpu_quota", quota),
+                               ("container_memory_working_set_bytes", mem),
+                               ("container_spec_memory_limit_bytes", mem_limit)):
+            if metrica in promql:
+                return por_servicio(datos)
+        raise AssertionError(f"consulta no prevista: {promql}")
+
+    monkeypatch.setattr(res, "query", query)
+    return consultas
+
+
+def _por_servicio(resumen):
+    return {c["service"]: c for c in resumen["containers"]}
+
+
+def test_recursos_sin_limites_usan_los_nucleos_y_la_ram_de_la_maquina(env, monkeypatch):
+    _fake_prometheus(env, monkeypatch, cpu={"api": 2.0, "web": 0.04},
+                     mem={"api": GiB, "web": 100 * MiB}, mem_limit={"api": 0, "web": 0})
+    r = env.resources.summary()
+    assert r["available"] is True
+    assert [c["service"] for c in r["containers"]] == ["api", "web"]     # orden de MONITORED_SERVICES
+    api, web = _por_servicio(r)["api"], _por_servicio(r)["web"]
+    assert api["running"] is True
+    assert api["cpu"] == {"percent": 50.0, "cores_used": 2.0, "cores_limit": 4.0}
+    assert api["memory"] == {"percent": 12.5, "used_bytes": GiB, "limit_bytes": 8 * GiB, "limited": False}
+    assert web["cpu"]["percent"] == 1.0
+    assert web["memory"]["percent"] == 1.2                                 # 100 MiB de 8 GiB
+
+
+def test_recursos_con_limites_de_docker(env, monkeypatch):
+    # Equivale a cpus: 1.5 y mem_limit: 1g en compose.yaml
+    _fake_prometheus(env, monkeypatch, cpu={"api": 0.75}, quota={"api": 1.5},
+                     mem={"api": 512 * MiB}, mem_limit={"api": GiB})
+    api = _por_servicio(env.resources.summary())["api"]
+    assert api["cpu"] == {"percent": 50.0, "cores_used": 0.75, "cores_limit": 1.5}
+    assert api["memory"] == {"percent": 50.0, "used_bytes": 512 * MiB, "limit_bytes": GiB, "limited": True}
+
+
+def test_recursos_cuota_mayor_que_la_maquina_y_porcentaje_acotado(env, monkeypatch):
+    _fake_prometheus(env, monkeypatch, cores=4, cpu={"api": 5.0}, quota={"api": 8.0},
+                     mem={"api": 9 * GiB}, mem_limit={"api": 0})
+    api = _por_servicio(env.resources.summary())["api"]
+    assert api["cpu"]["cores_limit"] == 4.0
+    assert api["cpu"]["percent"] == 100.0
+    assert api["memory"]["percent"] == 100.0
+
+
+def test_recursos_contenedor_parado(env, monkeypatch):
+    _fake_prometheus(env, monkeypatch, cpu={"api": 0.1}, mem={"api": GiB}, mem_limit={"api": 0})
+    web = _por_servicio(env.resources.summary())["web"]
+    assert web == {"service": "web", "running": False, "cpu": None, "memory": None}
+
+
+def test_recursos_cpu_aun_sin_datos(env, monkeypatch):
+    # Recién arrancado: rate() necesita dos muestras, pero la memoria ya está
+    _fake_prometheus(env, monkeypatch, cpu={}, mem={"api": GiB}, mem_limit={"api": 0})
+    api = _por_servicio(env.resources.summary())["api"]
+    assert api["running"] is True
+    assert api["cpu"] is None
+    assert api["memory"]["used_bytes"] == GiB
+
+
+def test_recursos_motivos_de_no_disponible(env, monkeypatch):
+    res = env.resources
+    _fake_prometheus(env, monkeypatch, caido=True)
+    assert res.summary() == {"available": False, "reason": "unreachable"}
+
+    _fake_prometheus(env, monkeypatch, cores=None, mem_total=None)       # Prometheus sin datos de cAdvisor
+    assert res.summary() == {"available": False, "reason": "no_data"}
+
+    monkeypatch.setattr(res, "PROMETHEUS_URL", "")
+    assert res.summary() == {"available": False, "reason": "not_configured"}
+
+
+def test_recursos_las_consultas_filtran_por_proyecto_y_servicio(env, monkeypatch):
+    consultas = _fake_prometheus(env, monkeypatch, mem={"api": GiB})
+    env.resources.summary()
+    de_contenedor = [q for q in consultas if "container_" in q]
+    assert de_contenedor
+    for q in de_contenedor:
+        assert 'container_label_com_docker_compose_project="proyecto"' in q
+        assert 'container_label_com_docker_compose_service=~"api|web"' in q
+        assert 'container_label_com_docker_compose_oneoff="False"' in q      # fuera `docker run` manuales
+
+    consultas = _fake_prometheus(env, monkeypatch, mem={"api": GiB}, proyecto="")
+    env.resources.summary()
+    assert not any("compose_project" in q for q in consultas)
+
+
+def test_recursos_valores_entre_comillas_escapados(env):
+    assert env.resources._quote('a"b\\c') == '"a\\"b\\\\c"'
+
+
+class _Respuesta(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
+
+
+def test_query_lee_la_respuesta_de_prometheus(env, monkeypatch):
+    pedidas = []
+
+    def urlopen(url, timeout):
+        pedidas.append((url, timeout))
+        return _Respuesta(json.dumps({"status": "success", "data": {"resultType": "vector", "result": [
+            {"metric": {"container_label_com_docker_compose_service": "api"}, "value": [1700000000.0, "0.25"]},
+        ]}}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    r = env.resources.query('sum(rate(x{a="b"}[40s]))', url="http://prom:9090", timeout=2)
+    assert r == [({"container_label_com_docker_compose_service": "api"}, 0.25)]
+    url, timeout = pedidas[0]
+    assert url.startswith("http://prom:9090/api/v1/query?query=")
+    assert "%7Ba%3D%22b%22%7D" in url                                     # la consulta va codificada
+    assert timeout == 2
+
+
+@pytest.mark.parametrize("respuesta", [
+    {"status": "error", "error": "parse error"},
+    {"status": "success", "data": {"result": [{"metric": {}}]}},           # sin "value"
+    ["no", "es", "un", "objeto"],
+])
+def test_query_respuestas_no_validas(env, monkeypatch, respuesta):
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: _Respuesta(json.dumps(respuesta).encode()))
+    with pytest.raises(env.resources.PrometheusError):
+        env.resources.query("up", url="http://prom:9090")
+
+
+def test_query_sin_conexion(env, monkeypatch):
+    import urllib.error
+
+    def urlopen(url, timeout):
+        raise urllib.error.URLError("Name or service not known")
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    with pytest.raises(env.resources.PrometheusError):
+        env.resources.query("up", url="http://prometheus:9090")
+
+
+# ------------------------------------------------------------
+# Ruta GET /admin/resources
+# ------------------------------------------------------------
+
+def test_recursos_sin_sesion_dan_401(env):
+    assert env.app.test_client().get("/admin/resources").status_code == 401
+
+
+def test_un_usuario_normal_no_ve_los_recursos(env, monkeypatch):
+    consultas = _fake_prometheus(env, monkeypatch, mem={"api": GiB})
+    c = env.login("ana")
+    r = c.get("/admin/resources")
+    assert r.status_code == 403
+    assert "containers" not in r.get_json()
+    assert consultas == []                                                 # ni siquiera se consulta a Prometheus
+    assert [e["action"] for e in audit_events(env) if e["event"] == "forbidden"] == ["admin"]
+
+
+def test_admin_ve_los_recursos(env, monkeypatch):
+    _fake_prometheus(env, monkeypatch, cpu={"api": 1.0, "web": 0.0},
+                     mem={"api": GiB, "web": 100 * MiB}, mem_limit={"api": 0, "web": 0})
+    c = env.login("jefa", role="admin")
+    r = c.get("/admin/resources")
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body["available"] is True
+    assert _por_servicio(body)["api"]["cpu"]["percent"] == 25.0
+    assert _por_servicio(body)["web"]["memory"]["used_bytes"] == 100 * MiB
+
+
+def test_admin_sin_monitor_configurado_recibe_no_disponible(env, monkeypatch):
+    monkeypatch.setattr(env.resources, "PROMETHEUS_URL", "")
+    c = env.login("jefa", role="admin")
+    r = c.get("/admin/resources")
+    assert r.status_code == 200
+    assert r.get_json() == {"available": False, "reason": "not_configured"}

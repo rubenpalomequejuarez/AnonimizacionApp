@@ -1,0 +1,22 @@
+# Prometheus: guarda las métricas que recoge cAdvisor (ver docs/monitor-recursos.md).
+# Sin puertos publicados: solo lo consulta el backend (api) dentro de la red de Docker.
+
+global:
+  scrape_interval: 10s          # cAdvisor actualiza sus datos cada 10 s (--housekeeping_interval)
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      # Solo se guardan las series que usa server/resources.py: menos disco y menos memoria.
+      - source_labels: [__name__]
+        regex: "container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_spec_memory_limit_bytes|container_spec_cpu_quota|container_spec_cpu_period|machine_cpu_cores|machine_memory_bytes"
+        action: keep
+      # De los contenedores, solo los que Docker Compose crea para sus servicios (oneoff="False").
+      # Las imágenes que construye Compose ya llevan las etiquetas de proyecto y servicio, así que
+      # un `docker run` manual de esa imagen (o un `docker compose run`) se sumaría al servicio real.
+      - source_labels: [__name__, container_label_com_docker_compose_oneoff]
+        regex: "container_.+;(|True)"
+        action: drop

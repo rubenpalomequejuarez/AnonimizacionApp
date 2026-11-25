@@ -149,7 +149,8 @@ body {
   gap: 16px;
   width: 100%;
   max-width: 1600px;
-  height: calc(100vh - 60px - 2rem);
+  /* --hueco-monitor: espacio que se reserva abajo cuando se ve el monitor de recursos */
+  height: calc(100vh - 60px - 2rem - var(--hueco-monitor, 0px));
 }
 
 
@@ -1274,7 +1275,7 @@ body.oscuro * { scrollbar-color: #64748b transparent; }
   }
 
   .contenedor-visor {
-    height: calc(100vh - 120px - 2rem);
+    height: calc(100vh - 120px - 2rem - var(--hueco-monitor, 0px));
   }
 }
 
@@ -1447,8 +1448,15 @@ body.oscuro .boton-admin-secundario { color: #4ade80; }
 body.oscuro .tarjeta-estadistica { background: var(--gris-claro); }
 
 .tarjeta-etiqueta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.3;
+  min-height: calc(1.3em * 2);
   color: var(--gris-texto);
 }
 
@@ -1462,3 +1470,133 @@ body.oscuro .tarjeta-estadistica { background: var(--gris-claro); }
 
 .tarjeta-nota { font-size: 11.5px; color: #64748b; }
 body.oscuro .tarjeta-nota { color: #94a3b8; }
+
+
+/* ============================================================
+   MONITOR DE RECURSOS (esquina inferior izquierda, solo admins)
+   Una fila por contenedor (api, web) con CPU y RAM. Abajo a la izquierda
+   porque los avisos (toast.js) salen abajo a la derecha.
+   ============================================================ */
+
+.monitor-recursos {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 900;                 /* por debajo de los modales (1000): su fondo lo tapa */
+  padding: 6px 9px;
+  border: 1px solid rgba(8, 112, 33, 0.18);
+  border-radius: var(--radio);
+  /* Transparente solo el fondo: con `opacity` también se apagaría el texto */
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--sombra);
+  color: var(--texto);
+  font-family: var(--fuente);
+  font-size: 12px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;   /* las cifras no bailan al cambiar */
+  pointer-events: none;                 /* solo lectura: no bloquea clics en el PDF */
+  user-select: none;
+}
+
+body.oscuro .monitor-recursos {
+  background: rgba(17, 24, 39, 0.72);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+/* Rejilla: nombre | CPU | RAM. Las filas (div) usan display: contents para que
+   sus celdas se coloquen directamente en la rejilla. */
+.monitor-tabla {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.monitor-filas,
+.monitor-fila { display: contents; }
+
+.monitor-columna {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gris-texto);
+}
+
+.monitor-nombre {
+  font-weight: 700;
+  color: var(--gris-texto);
+  white-space: nowrap;
+}
+
+.monitor-estado {
+  margin-left: 4px;
+  font-weight: 400;
+  font-size: 10.5px;
+}
+
+.monitor-medida {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.monitor-barra {
+  width: 40px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--gris-borde);
+  overflow: hidden;
+}
+
+.monitor-relleno {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--verde-ja);
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+body.oscuro .monitor-relleno { background: #22c55e; }
+
+/* Niveles: los pone resourceMonitor.js (≥ 70 % alto, ≥ 90 % crítico) */
+.monitor-relleno.alto,
+body.oscuro .monitor-relleno.alto    { background: #d97706; }
+.monitor-relleno.critico,
+body.oscuro .monitor-relleno.critico { background: #dc2626; }
+
+.monitor-valor {
+  min-width: 38px;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Con el monitor visible (solo admins) se le reserva su hueco abajo: el visor termina
+   por encima y el indicador no tapa sus botones de página a ningún ancho de ventana. */
+body.con-monitor { --hueco-monitor: 80px; }   /* valor inicial: resourceMonitor.js lo ajusta a la altura real */
+
+@media (max-width: 700px) {
+  /* En móvil el visor no tiene altura fija: se deja sitio al final para poder desplazar
+     el contenido por encima del indicador. */
+  body.con-monitor .contenido { padding-bottom: calc(1rem + var(--hueco-monitor)); }
+}
+
+/* Contenedor parado: fila apagada */
+.monitor-fila.parado .monitor-medida { opacity: 0.5; }
+
+.monitor-aviso {
+  margin: 6px 0 0;
+  max-width: 260px;
+  font-size: 11px;
+  color: var(--gris-texto);
+}
+
+/* Sin datos: barras apagadas */
+.monitor-recursos.sin-datos .monitor-medida { opacity: 0.5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .monitor-relleno { transition: none; }
+}

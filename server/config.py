@@ -77,6 +77,14 @@ LOCKOUT_MINUTES   = 15
 # Periodo (en días) que cubren las estadísticas del panel de administración
 STATS_PERIOD_DAYS = 30
 
+# Monitor de recursos (ver server/resources.py y docs/monitor-recursos.md).
+# cAdvisor mide los contenedores, Prometheus guarda las métricas y el backend las consulta.
+PROMETHEUS_URL     = os.environ.get("ANON_PROMETHEUS_URL", "").rstrip("/")   # vacío = monitor desactivado
+COMPOSE_PROJECT    = os.environ.get("ANON_COMPOSE_PROJECT", "")              # vacío = cualquier proyecto
+MONITORED_SERVICES = ("api", "web")   # servicios de compose.yaml que se muestran, en este orden
+PROMETHEUS_TIMEOUT = 2                # segundos por consulta
+CPU_RATE_WINDOW    = "1m"             # la CPU es la media de este intervalo (cAdvisor da una muestra cada 10-18 s)
+
 # Longitud máxima de una palabra de diccionario / lista
 MAX_WORD_LENGTH = 200
 
