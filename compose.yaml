@@ -7,7 +7,8 @@ services:
       FLASK_DEBUG: "0"
       FLASK_HOST: 0.0.0.0
       HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
-      ANON_ALLOWED_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+      # Orígenes desde los que se aceptan cambios. Si se abre a la red, añadir la dirección en .env
+      ANON_ALLOWED_ORIGINS: ${ANON_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       # Monitor de recursos (solo admins): el backend consulta a Prometheus dentro de la red de Docker
       ANON_PROMETHEUS_URL: http://prometheus:9090
       ANON_COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
