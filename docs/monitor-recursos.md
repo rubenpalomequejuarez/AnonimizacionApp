@@ -16,12 +16,12 @@ La primera versión leía directamente los ficheros del cgroup (`/sys/fs/cgroup`
 Por eso lo he cambiado a una arquitectura con dos herramientas estándar:
 
 ```
-cAdvisor  ── Prometheus la consulta cada 10 s ──►  Prometheus  ◄── PromQL ──  Flask /admin/resources  ◄──  indicador
+cAdvisor  ── Prometheus la consulta cada segundo ──►  Prometheus  ◄── PromQL ──  Flask /admin/resources  ◄──  indicador
 (mide api y web)                                   (guarda 7 días)            (solo admins)
 ```
 
 - **cAdvisor** (de Google) mide todos los contenedores desde fuera, leyendo los cgroups de la máquina virtual de Docker.
-- **Prometheus** recoge esas métricas cada 10 segundos y las guarda 7 días.
+- **Prometheus** recoge esas métricas cada segundo y las guarda 7 días.
 - **El backend** consulta a Prometheus y devuelve las cifras al navegador por la misma ruta de antes, `GET /admin/resources`.
 
 Decisiones que mantuve:
@@ -55,7 +55,7 @@ cadvisor:
   image: ghcr.io/google/cadvisor:v0.61.0
   command:
     - --docker_only=true                   # solo contenedores Docker
-    - --housekeeping_interval=10s          # mide cada 10 s
+    - --housekeeping_interval=1s           # mide cada segundo
     - --allow_dynamic_housekeeping=false   # ritmo fijo aunque el contenedor esté en reposo
     - --enable_metrics=cpu,memory          # solo CPU y memoria
     - --store_container_labels=false
@@ -87,7 +87,7 @@ prometheus:
 
 ### 3.3. `monitoring/prometheus.yml` (nuevo)
 
-- Recoge las métricas de `cadvisor:8080` cada 10 segundos.
+- Recoge las métricas de `cadvisor:8080` cada segundo (`scrape_interval: 1s`), con `scrape_timeout: 1s`, porque Prometheus no admite un tiempo de espera mayor que el intervalo.
 - Solo guarda las 7 métricas que usa el backend; el resto se descarta al recogerlas. En total son unas 25 series.
 - Solo guarda los contenedores que Docker Compose crea para sus servicios, que son los que llevan la etiqueta `com.docker.compose.oneoff="False"`.
 
@@ -115,7 +115,7 @@ PROMETHEUS_URL     = os.environ.get("ANON_PROMETHEUS_URL", "").rstrip("/")   # v
 COMPOSE_PROJECT    = os.environ.get("ANON_COMPOSE_PROJECT", "")              # vacío = cualquier proyecto
 MONITORED_SERVICES = ("api", "web")   # servicios de compose.yaml que se muestran, en este orden
 PROMETHEUS_TIMEOUT = 2                # segundos por consulta
-CPU_RATE_WINDOW    = "1m"             # la CPU es la media de este intervalo
+CPU_RATE_WINDOW    = "5s"             # la CPU es la media de este intervalo (unas 5 muestras)
 ```
 
 Sustituyen a las de la primera versión (`CGROUP_DIR`, `MEMINFO_FILE` y `RESOURCES_SAMPLE_SECONDS`).
@@ -130,7 +130,7 @@ Igual que `stats.py`, no usa Flask, así que se puede probar por separado.
 
 | Dato | Métrica de cAdvisor | Cálculo |
 |---|---|---|
-| CPU usada | `container_cpu_usage_seconds_total` | `rate(...[1m])`: núcleos usados de media en el último minuto |
+| CPU usada | `container_cpu_usage_seconds_total` | `rate(...[5s])`: núcleos usados de media en los últimos 5 segundos |
 | Límite de CPU | `container_spec_cpu_quota / container_spec_cpu_period` | Si no hay cuota: núcleos de la máquina (`machine_cpu_cores`) |
 | Memoria usada | `container_memory_working_set_bytes` | Memoria en uso sin la caché que el kernel puede liberar |
 | Límite de memoria | `container_spec_memory_limit_bytes` | Si vale 0 (sin límite): RAM de la máquina (`machine_memory_bytes`) |
@@ -192,7 +192,7 @@ Empieza con `hidden` y tiene `role="group"` y `aria-label`. No le puse `aria-liv
 ### 5.3. JavaScript (`src/ui/resourceMonitor.js`)
 
 - `iniciarMonitor()` y `detenerMonitor()` los llama `src/ui/admin.js`, igual que el botón de Administración.
-- **Cada cuánto consulta:** cada 10 segundos, que es el ritmo al que Prometheus recoge datos; consultar más a menudo devolvería lo mismo. Uso `setTimeout` encadenado, así que nunca hay dos consultas a la vez.
+- **Cada cuánto consulta:** cada segundo, que es el ritmo al que Prometheus recoge datos; consultar más a menudo devolvería lo mismo. Uso `setTimeout` encadenado, así que nunca hay dos consultas a la vez.
 - **Pestaña en segundo plano:** no consulta, y al volver actualiza al momento.
 - **Las filas:**
   - se crean con `createElement` y `textContent`, nunca con `innerHTML`;
@@ -233,10 +233,10 @@ El que falla es `test_clave_secreta_se_crea_una_vez_con_permisos_restringidos`, 
 
 ### 6.2. Prueba con el stack real y en el navegador
 
-- **Cifras del backend frente a `docker stats`:** con dos procesos ocupando 2 núcleos en `web`, `docker stats` marca 198 % y el monitor llega a **2,00 núcleos** (16,7 % de 12) tras unos 40-60 s. El retraso es normal: cAdvisor mide cada 10 s, Prometheus recoge cada 10 s y la CPU es la media del último minuto.
+- **Cifras del backend frente a `docker stats`:** con dos procesos ocupando 2 núcleos en `web`, `docker stats` marca 198 % y el monitor llega a **2,00 núcleos** (16,7 % de 12). Con la primera configuración (medidas cada 10 s y media de 1 minuto) tardaba 40-60 s en llegar. Con la actual (cada 1 s y media de 5 s) la cifra empieza a subir en 1 s y llega a 2,00 en unos 4 s; con la carga constante oscila entre 1,5 y 2,0 (ver el apartado 8).
 - **Navegador:** para no tocar los usuarios ni la auditoría reales, levanté un backend y una web de prueba con datos temporales, conectados a la red del stack para usar el Prometheus de verdad, y los recorrí con Edge en modo automático:
   1. Como admin aparecen las filas Backend y Web con datos reales.
-  2. Consulta cada 10 s (2 consultas en 25 s).
+  2. Consulta al ritmo configurado, sin solaparse: en esta prueba, hecha con el intervalo de 10 s que había entonces, 2 consultas en 25 s.
   3. Con una respuesta simulada, las barras se ponen ámbar (75 %) y roja (93 %), y un contenedor parado sale atenuado con "parado".
   4. Con "Prometheus caído" muestra "—" y el aviso, y quita la marca "parado".
   5. No tapa los botones de página del visor a ningún ancho, ni en móvil. Se ve bien en modo claro y oscuro.
@@ -268,8 +268,12 @@ El que falla es `test_clave_secreta_se_crea_una_vez_con_permisos_restringidos`, 
 ## 8. A tener en cuenta
 
 - **Al arrancar:** hace falta `docker compose up -d` para que se creen los dos servicios nuevos. La primera vez se descargan las imágenes de cAdvisor y Prometheus.
-- **Consumo:** cAdvisor y Prometheus gastan juntos unos 45 MB de RAM y casi nada de CPU.
-- **Retraso de las cifras:** las cifras van entre 10 y 60 segundos por detrás de la realidad. Sirven para ver tendencias, no picos de un segundo.
+- **Ritmo de actualización:** todo va a 1 s (cAdvisor mide, Prometheus recoge y el navegador consulta cada segundo), y la CPU es la media de los últimos 5 s. Es lo más cerca del tiempo real que tiene sentido con Prometheus: por debajo de 1 s cAdvisor gasta bastante más y no se nota en pantalla. En la primera versión todo iba a 10 s con una media de 1 minuto.
+- **Retraso y oscilación:** las cifras van 1-5 s por detrás de la realidad. La CPU oscila algo (entre 1,5 y 2,0 núcleos con una carga constante de 2), porque las muestras de cAdvisor no llegan exactamente cada segundo y en 5 s entran 3 o 4. Si molesta, se puede subir `CPU_RATE_WINDOW` a `"10s"`: más estable, pero reacciona algo más lento.
+- **La ventana de la CPU depende del ritmo de cAdvisor:** la CPU sale de restar dos muestras, así que `CPU_RATE_WINDOW` tiene que abarcar varias. Si se sube `--housekeeping_interval` sin subir la ventana, la CPU sale "—" (pasó durante el cambio: cAdvisor seguía a 10 s y la ventana ya era de 5 s).
+- **Cambiar la configuración de cAdvisor:** `docker compose restart` no aplica los cambios de `compose.yaml`; hay que recrear el contenedor con `docker compose up -d cadvisor`.
+- **Consumo:** medido con `docker stats`, cAdvisor gasta un 1,8 % de CPU y 34 MB de RAM, y Prometheus un 0,3 % y 24 MB. Prometheus guarda unas 25 series a 1 muestra por segundo durante 7 días, unos 20-30 MB de disco.
+- **Carga en el backend:** cada admin con la aplicación abierta provoca 6 consultas por segundo a Prometheus. Es asumible porque solo lo ven los admins y con la pestaña en segundo plano no consulta.
 - **Sin límites:** `compose.yaml` no limita la CPU ni la memoria de `api` y `web`, así que los porcentajes son sobre toda la VM de Docker (12 núcleos y unos 8 GB en mi máquina). Si se añaden límites (`cpus`, `mem_limit`), el monitor los usa automáticamente.
 - **Fuera de Docker:** sin `ANON_PROMETHEUS_URL` el indicador muestra "Monitor no configurado en el servidor" y la aplicación funciona igual.
 - **Vite y los cambios en el frontend:** en Docker Desktop para Windows, Vite no siempre detecta los cambios en ficheros montados desde Windows. Si un cambio de JS o CSS no aparece, hay que reiniciar con `docker compose restart web`.

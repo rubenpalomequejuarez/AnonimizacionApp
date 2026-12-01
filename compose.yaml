@@ -55,8 +55,8 @@ services:
     image: ghcr.io/google/cadvisor:v0.61.0   # ≥ 0.61: soporta el almacén containerd de Docker Desktop
     command:
       - --docker_only=true
-      - --housekeeping_interval=10s
-      - --allow_dynamic_housekeeping=false   # ritmo fijo de 10 s aunque el contenedor esté en reposo
+      - --housekeeping_interval=1s
+      - --allow_dynamic_housekeeping=false   # ritmo fijo de 1s aunque el contenedor esté en reposo
       - --enable_metrics=cpu,memory
       - --store_container_labels=false
       - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service,com.docker.compose.oneoff

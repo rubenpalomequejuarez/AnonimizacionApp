@@ -83,10 +83,8 @@ PROMETHEUS_URL     = os.environ.get("ANON_PROMETHEUS_URL", "").rstrip("/")   # v
 COMPOSE_PROJECT    = os.environ.get("ANON_COMPOSE_PROJECT", "")              # vacío = cualquier proyecto
 MONITORED_SERVICES = ("api", "web")   # servicios de compose.yaml que se muestran, en este orden
 PROMETHEUS_TIMEOUT = 2                # segundos por consulta
-CPU_RATE_WINDOW    = "1m"             # la CPU es la media de este intervalo (cAdvisor da una muestra cada 10-18 s)
-
-# Longitud máxima de una palabra de diccionario / lista
-MAX_WORD_LENGTH = 200
+CPU_RATE_WINDOW = "5s"                # media de unas 5 muestras: reacciona rápido sin dar saltos
+MAX_WORD_LENGTH = 200                 # Longitud máxima de una palabra de diccionario / lista
 
 # Orígenes de navegador aceptados en peticiones que modifican datos
 # (Vite en desarrollo y en preview, y el propio Flask).

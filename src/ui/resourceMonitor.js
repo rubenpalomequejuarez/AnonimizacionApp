@@ -8,8 +8,8 @@ import { fetchApiStatus } from '../api.js'
 // comodidad; la protección real es el 403 del servidor a quien no sea admin.
 // ===========================================
 
-// Prometheus recoge datos cada 0,1segundo: consultar más a menudo devolvería lo mismo.
-const INTERVALO_MS   = 100  // entre el final de una consulta y el inicio de la siguiente
+// Prometheus recoge datos cada 1 segundo: consultar más a menudo devolvería lo mismo.
+const INTERVALO_MS   = 1000  // entre el final de una consulta y el inicio de la siguiente
 const UMBRAL_ALTO    = 70     // % a partir del cual la barra se pone ámbar
 const UMBRAL_CRITICO = 90     // % a partir del cual la barra se pone roja
 

@@ -2,7 +2,8 @@
 # Sin puertos publicados: solo lo consulta el backend (api) dentro de la red de Docker.
 
 global:
-  scrape_interval: 10s          # cAdvisor actualiza sus datos cada 10 s (--housekeeping_interval)
+  scrape_interval: 1s          # cAdvisor actualiza sus datos cada segundo (--housekeeping_interval)
+  scrape_timeout: 1s            # no puede ser mayor que scrape_interval
   evaluation_interval: 10s
 
 scrape_configs:
