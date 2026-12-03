@@ -5,7 +5,7 @@ etiquetas como `[NOMBRE]` o `[DNI]`, de forma que el documento se pueda comparti
 incumplir el RGPD. Está hecha para la Consejería de Transformación Digital de la Junta de
 Andalucía.
 
-**Versión actual: 4.2.0** · [Registro de cambios](CHANGELOG.md) ·
+**Versión actual: 4.2.1** · [Registro de cambios](CHANGELOG.md) ·
 [Todas las versiones](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases) ·
 [Documentación técnica](docs/desarrollo.md)
 
@@ -26,7 +26,8 @@ Andalucía.
 
 | Versión | Fecha | Qué trae | Descarga |
 |---|---|---|---|
-| **4.2.0** | 01/12/2026 | Monitor de recursos y modelos de IA actualizados | [v4.2.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.0) |
+| **4.2.1** | 03/12/2026 | Correcciones en la anonimización y en la gestión de errores | [v4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.1) |
+| 4.2.0 | 01/12/2026 | Monitor de recursos y modelos de IA actualizados | [v4.2.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.0) |
 | 4.1.0 | 16/11/2026 | Panel de administración: usuarios y estadísticas | [v4.1.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.1.0) |
 | 4.0.0 | 12/11/2026 | Inicio de sesión, roles, auditoría, Docker y nueva arquitectura | [v4.0.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.0.0) |
 | 3.0.0 | 23/10/2026 | Versión de partida: visor y anonimización sin cuentas | [v3.0.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v3.0.0) |

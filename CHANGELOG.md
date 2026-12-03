@@ -6,9 +6,42 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 sigue [Versionado Semántico](https://semver.org/lang/es/): el primer número cambia cuando hay
 cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con correcciones.
 
-## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...HEAD)
+## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...HEAD)
 
 Nada todavía.
+
+## [4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...v4.2.1) - 2026-12-03
+
+Correcciones en la anonimización y en la gestión de errores. No añade funcionalidades.
+
+### Cambiado
+
+- Los errores del backend se gestionan en un único sitio (`server/errors.py`) y el frontend
+  muestra el motivo real del error.
+- `.gitignore` cubre todos los archivos de datos locales (`nombres.json`, `lugares.json`,
+  etc.), los entornos virtuales y los temporales.
+
+### Eliminado
+
+- Restos de la plantilla de Vite (`public/` e imágenes de `assets/`) y el montaje de
+  `./public` en `compose.yaml`.
+
+### Corregido
+
+- Las etiquetas del texto anonimizado se alinean con el original por anclas, no por posición.
+  Antes se desplazaban tras la primera diferencia y algunas palabras se mostraban sin
+  anonimizar.
+- El diccionario censura solo palabras completas: "Ana" ya no censura parte de "Mariana".
+- Las peticiones mal formadas responden 400 en lugar de 500, y los errores internos no se
+  muestran al usuario.
+- Las etiquetas TEL, LUGAR, ORGANIZACION, EDAD y DNI se muestran bien en la revisión y en el
+  menú contextual.
+- Al abrir un PDF ya no se llama a `/redact-firma`, una ruta que no existía.
+
+### Seguridad
+
+- Al imprimir, el texto del documento se escapa: un PDF con HTML dentro ya no puede ejecutar
+  código en la ventana de impresión.
 
 ## [4.2.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.1.0...v4.2.0) - 2026-12-01
 
