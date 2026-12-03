@@ -223,11 +223,13 @@ en `.gitignore`.
 
 ```bash
 pip install pytest
-python -m pytest
+python -m pytest    # backend
+npm test            # alineación del frontend, con Node
 ```
 
-Usan una carpeta temporal y un modelo falso, así que no tocan tus datos ni cargan la IA, y
-tardan unos segundos.
+Los del backend usan una carpeta temporal y un modelo falso, así que no tocan tus datos ni
+cargan la IA, y tardan unos segundos. Los del frontend no necesitan navegador ni dependencias
+extra.
 
 ## Limitaciones conocidas
 
@@ -235,8 +237,8 @@ tardan unos segundos.
   queda al final no se analiza y no se avisa. Es la limitación más seria.
 - **En textos jurídicos y administrativos el modelo se equivoca más**, porque está entrenado
   con español general.
-- **La firma digital no se quita del PDF que se muestra.** El frontend llama a
-  `/redact-firma`, una ruta que no existe en el backend. Del texto anonimizado sí se quita.
+- **La firma digital se sigue viendo en el panel izquierdo**, que muestra el PDF tal cual. Del
+  texto anonimizado sí se quita.
 - **La pestaña de palabras globales del panel está vacía.** Por ahora, para crear una palabra
   global hay que llamar a la API con `"global": true`.
 
@@ -257,7 +259,7 @@ manage_users.py     gestión de usuarios por consola
 server/             backend: sesión, usuarios, anonimización, rutas, monitor
 src/                frontend: visor, anonimización y panel de administración
 monitoring/         configuración de Prometheus
-tests/              tests de pytest
+tests/              tests de pytest y, en tests/frontend/, de Node
 docs/desarrollo.md  documentación técnica
 ```
 

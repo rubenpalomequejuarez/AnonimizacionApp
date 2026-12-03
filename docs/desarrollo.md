@@ -1,6 +1,6 @@
 # Documentación técnica
 
-Versión **4.2.0**. Este documento explica cómo está montada la aplicación por dentro, para
+Versión **4.2.1**. Este documento explica cómo está montada la aplicación por dentro, para
 quien tenga que mantenerla o ampliarla. La instalación y el uso están en el
 [README](../README.md), y la lista de cambios de cada versión en el
 [CHANGELOG](../CHANGELOG.md).
@@ -54,7 +54,7 @@ Lo que se usa:
 | Estilos | CSS a mano, con variables propias y sin frameworks |
 | Despliegue | Docker Compose: API, web, cAdvisor y Prometheus |
 | Monitorización | cAdvisor 0.61 y Prometheus 3.5 (LTS) |
-| Tests | pytest |
+| Tests | pytest para el backend y `node:test` para la alineación del frontend |
 
 ---
 
@@ -227,10 +227,10 @@ log no es motivo para tumbar la petición del usuario.
 
 ### 2.5. El backend repartido en módulos
 
-`backend.py` ha pasado de 608 líneas a 63. Ahora solo crea la app, registra los blueprints y
+`backend.py` ha pasado de 608 líneas a 52. Ahora solo crea la app, registra los blueprints y
 los manejadores de error. Todo lo demás vive en el paquete `server/`, con un módulo por tema:
 usuarios, autenticación, auditoría, estadísticas, recursos, listas de palabras, modelos,
-patrones, motores de anonimización y las rutas separadas en tres archivos.
+patrones, motores de anonimización, errores y las rutas separadas en tres archivos.
 
 `users.py`, `stats.py`, `resources.py` y `wordlists.py` no importan Flask, y eso permite
 probarlos en los tests sin levantar un servidor ni cargar los modelos de IA, que tardan casi
@@ -335,6 +335,7 @@ proyecto/
 │   ├── resources.py            CPU y memoria de los contenedores, consultando a Prometheus
 │   ├── audit.py                Registro de eventos
 │   ├── storage.py              Leer y escribir JSON sin corromperlo
+│   ├── errors.py               Errores de la API y su conversión a JSON
 │   ├── wordlists.py            Diccionario y listas, con dueño por palabra
 │   ├── models.py               Carga de los modelos NER y spaCy
 │   ├── patterns.py             Expresiones regulares compiladas
@@ -346,18 +347,19 @@ proyecto/
 │   ├── main.js                 Punto de entrada
 │   ├── config.js               Constantes del frontend
 │   ├── state.js                Estado compartido
-│   ├── api.js                  Peticiones y control de sesión caducada
+│   ├── api.js                  Peticiones, sesión caducada y tipos de error
 │   ├── auth.js                 Login, logout y pantallas
 │   ├── dom.js                  Referencias al DOM que usan varios módulos
-│   ├── utils.js                escapeHtml e isNumericToken
+│   ├── utils.js                escapeHtml
 │   ├── pdf.js                  Abrir, mostrar y navegar el PDF
 │   ├── search.js               Buscar y resaltar
 │   ├── export.js               Guardar en PDF, TXT, JSON e imprimir
 │   ├── style.css
 │   ├── anonymize/
-│   │   ├── run.js              Anonimizar sin preguntar
-│   │   ├── review.js           Revisión entidad a entidad
-│   │   └── merge.js            Alinear, fusionar y restaurar
+│   │   ├── align.js            Emparejar original y anonimizado (sin DOM)
+│   │   ├── merge.js            Pintar el resultado y restaurar
+│   │   ├── run.js              Anonimizar sin preguntar y llamadas a la API
+│   │   └── review.js           Revisión entidad a entidad
 │   └── ui/
 │       ├── admin.js            Panel de administración: usuarios
 │       ├── adminStats.js       Panel de administración: estadísticas
@@ -369,7 +371,7 @@ proyecto/
 │       └── toast.js            Avisos temporales
 ├── monitoring/
 │   └── prometheus.yml          Qué recoge Prometheus y cada cuánto
-├── tests/
+├── tests/                      pytest y, en tests/frontend/, node:test
 ├── index.html
 ├── vite.config.js
 ├── compose.yaml
@@ -402,17 +404,17 @@ proyecto/
 
 ### 4.1. `backend.py`
 
-63 líneas que solo montan la aplicación.
+52 líneas que solo montan la aplicación.
 
 - Crea la app con `static_folder=None`. Esta aplicación **solo sirve la API**; los archivos
   estáticos los sirve Vite, así que no hace falta que Flask se ocupe de ellos.
 - Llama a `init_auth(app)`, que configura la cookie de sesión y engancha la guardia.
 - Registra los tres blueprints.
-- Registra dos manejadores de error para que **cualquier** error salga en JSON, incluidos los
-  404 y las excepciones no previstas. En la V3, un error inesperado devolvía la página HTML de
-  Flask y el frontend, que esperaba JSON, se quedaba colgado con un error raro de parseo. Las
-  excepciones se apuntan completas con `app.logger.exception`, pero al cliente solo le llega
-  "Error interno del servidor".
+- Llama a `register_error_handlers(app)`, de `server/errors.py`, para que **cualquier** error
+  salga en JSON, incluidos los 404 y las excepciones no previstas. En la V3, un error
+  inesperado devolvía la página HTML de Flask y el frontend, que esperaba JSON, se quedaba
+  colgado con un error raro de parseo. Está explicado en el
+  [apartado 4.12](#412-servererrorspy).
 - Expone `GET /` como comprobación de que el servidor está vivo.
 - Al arrancar, si no hay ningún usuario, imprime el comando para crear el primero. Sin eso,
   una instalación nueva se queda en un login al que no puedes entrar y no es evidente por qué.
@@ -569,6 +571,16 @@ sucesivamente).
 verificación de integridad, el Código Seguro de Verificación, las líneas `FIRMADO POR ...
 FECHA ...`, las cadenas largas en base64 (que son certificados) y los correos de la firma.
 
+**`server/routes_anonymize.py`** valida la petición antes de llamar a los motores. Si el cuerpo
+no es un objeto JSON, si `text` no es una cadena o está vacío, o si `tipos` no es una lista de
+cadenas, responde 400 con el motivo. Antes de la 4.2.1 esos casos acababan en un 500.
+
+El diccionario (`/anonymize-dictionary`) usa la misma expresión regular que las listas,
+`build_regex_from_list()` de `storage.py`: solo palabras completas, sin distinguir mayúsculas y
+con las más largas primero. Hasta la 4.2.0 aplicaba un `re.sub()` por cada palabra, sin
+comprobar que fuera una palabra completa, así que "Ana" censuraba parte de "Mariana" y el
+resultado dependía del orden del archivo.
+
 ### 4.8. `server/audit.py`
 
 Ya está explicado en el [apartado 2.4](#24-registro-de-auditoría). Tiene dos funciones:
@@ -636,12 +648,48 @@ en los contenedores de servicio.
 así que `CPU_RATE_WINDOW` tiene que abarcar varias. Con muestras cada segundo, 5 s da unas 5.
 Si se sube `--housekeeping_interval` sin subir la ventana, la CPU sale "—".
 
+### 4.12. `server/errors.py`
+
+Desde la 4.2.1, los errores se gestionan en un único sitio. Una ruta no construye la respuesta
+de error a mano: **lanza una excepción** y un manejador global la convierte en JSON.
+
+```python
+from .errors import PeticionInvalida
+
+if not word:
+    raise PeticionInvalida("Palabra vacía")
+```
+
+| Excepción | Código | Cuándo |
+|---|---:|---|
+| `PeticionInvalida` | 400 | El cuerpo o los parámetros no son válidos |
+| `NoAutenticado` | 401 | No hay sesión válida |
+| `Prohibido` | 403 | Hay sesión, pero no permiso |
+| `DemasiadosIntentos` | 429 | Bloqueo temporal tras varios logins fallidos |
+
+Todas heredan de `ApiError`, que acepta campos extra para la respuesta (así sale el
+`retry_after` del bloqueo de login). `json_body(request)` devuelve el cuerpo como `dict` o lanza
+`PeticionInvalida`, y evita repetir esa comprobación en cada ruta.
+
+`register_error_handlers(app)` registra tres manejadores, del más concreto al más general:
+
+1. **`ApiError`**: el mensaje está pensado para el usuario y se envía tal cual, con su código.
+2. **Errores HTTP de Werkzeug** (404, 405, 413…): se envía su descripción.
+3. **Cualquier otra excepción**: es un fallo nuestro. Se apunta con la traza completa en el log
+   del servidor y al cliente solo le llega "Error interno del servidor". Así una excepción no
+   enseña rutas, versiones ni datos a quien la provoque.
+
+Lo usan `auth.py`, `routes_lists.py` y `routes_anonymize.py`. `routes_admin.py` todavía
+construye sus errores con `jsonify`, porque es anterior a este módulo. Funciona igual, pero una
+ruta nueva debería usar `errors.py`.
+
 ---
 
 ## 5. La API
 
 Todo pide sesión salvo lo marcado como público. Todas las respuestas son JSON, también los
-errores.
+errores, que siempre tienen la forma `{"error": "<mensaje>"}` (ver
+[apartado 4.12](#412-servererrorspy)). Un cuerpo mal formado responde 400.
 
 ### Sesión
 
@@ -698,6 +746,11 @@ encarga de engancharse a lo suyo cuando se carga.
 `API_BASE = '/api'`, la lista de etiquetas `ANON_TAGS`, los nombres legibles de cada tipo
 (`TYPE_LABELS`, los que se ven en el modal de revisión) y los colores de cada método.
 
+`ANON_TAGS` y `TYPE_LABELS` tienen que coincidir con las etiquetas que emite el backend. Hasta
+la 4.2.0 no coincidían: el frontend esperaba `TELEFONO` y el backend emite `TEL`, faltaban
+`LUGAR`, `ORGANIZACION` y `EDAD`, y `[DNI]` no estaba en `ANON_TAGS`. Si se añade una
+etiqueta nueva en el backend, hay que añadirla aquí también.
+
 ### 6.3. `state.js`
 
 El estado compartido:
@@ -719,15 +772,26 @@ una persona.
 
 ### 6.4. `api.js`
 
-`fetchApiStatus()` devuelve `{ok, status, data}` y manda `credentials: 'same-origin'` para que
-vaya la cookie.
+Todas las peticiones al backend pasan por aquí. Hay dos funciones:
 
-La parte interesante es el 401. Cuando el servidor responde 401, se avisa al manejador que
-`auth.js` ha registrado (que devuelve al login) y se lanza un error propio, `SesionCaducada`.
-Tener un error con nombre permite que el resto del código distinga "se te ha caído la sesión"
-de "no hay red", que son dos cosas distintas y se avisan distinto. Por eso verás muchos
-`catch` que comprueban `e?.name === 'SesionCaducada'` y no hacen nada: el login ya está en
-pantalla, no hace falta enseñar además un aviso de error.
+- `fetchApiStatus()` devuelve `{ok, status, data}` sin lanzar por códigos de error, y manda
+  `credentials: 'same-origin'` para que vaya la cookie. La usa quien necesita mirar el código,
+  como el login.
+- `fetchApi()` devuelve directamente los datos y lanza `ApiError` si la respuesta no es
+  correcta, con el mensaje que mandó el servidor en el campo `error`.
+
+Cualquier fallo se convierte en uno de tres errores con nombre:
+
+| Error | Cuándo | Qué se hace |
+|---|---|---|
+| `SesionCaducada` | El servidor responde 401 | Se avisa al manejador de `auth.js`, que vuelve al login |
+| `ErrorConexion` | No se pudo contactar con el servidor | Se avisa al usuario |
+| `ApiError` | Cualquier otro error (400, 403, 500…) | Se muestra el motivo que dio el servidor |
+
+`describirError(err)` da el texto para el usuario en los tres casos. Tener errores con nombre
+permite distinguir "se te ha caído la sesión" de "no hay red" o de "el servidor ha dicho que
+no", que se avisan distinto. Por eso verás `catch` que comprueban `SesionCaducada` y no hacen
+nada: el login ya está en pantalla, no hace falta enseñar además un aviso de error.
 
 Hay una excepción, `silent401`, que usa el propio formulario de login: ahí un 401 significa
 "contraseña incorrecta" y hay que enseñarlo en el formulario, no echar a nadie a una pantalla
@@ -748,28 +812,45 @@ del anterior en pantalla ni su lista de palabras.
 
 ### 6.6. `pdf.js`
 
-Abre el archivo, intenta mandarlo al backend para que le quite la firma (ver
-[limitaciones](#15-limitaciones-pendientes): esa ruta no existe y siempre sigue con el
-original), saca el texto con `getTextContent()` y lo vuelca en `#capa-texto`. También lleva
+Abre el archivo, saca el texto con `getTextContent()` y lo vuelca en `#capa-texto`. La firma
+electrónica no se quita aquí: la quita el backend del texto en cada anonimización
+(`remove_firma()`). Hasta la 4.2.0, al abrir un PDF se llamaba a `/redact-firma`, una ruta que
+nunca existió. También lleva
 los botones de pasar página de los dos paneles y exporta `reiniciarVisor()`.
 
 El canvas `#lienzo-pdf` sigue oculto. El texto se muestra en un div encima, que es lo que
 permite seleccionarlo, buscar en él y hacerle clic derecho.
 
-### 6.7. `anonymize/merge.js`
+### 6.7. `anonymize/align.js` y `anonymize/merge.js`
 
-Aquí está `alinearConOriginal()`, el algoritmo que resuelve el problema de los índices
-desplazados: como una entidad de tres palabras se convierte en una sola etiqueta, comparar
-palabra por palabra por posición deja de funcionar a partir de ahí. La función recorre el
-original y el resultado a la vez con dos índices independientes, y cuando encuentra una
-etiqueta mira cuál es la siguiente palabra normal del resultado para saber hasta dónde llega
-la entidad en el original. Hay un tope de 10 palabras en esa búsqueda, por si los dos textos
-se han desincronizado y no encuentra el final nunca.
+El backend devuelve texto, no posiciones. Para pintar el resultado hay que averiguar qué
+palabras del original sustituye cada etiqueta, y eso es lo que hace `align.js`. No toca el DOM,
+así que se prueba con Node (ver [apartado 12](#12-tests)).
 
-`fusionarResultados()` combina los métodos activos con la prioridad **IA > RegEx >
-Diccionario**, respeta las palabras que hayas excluido y genera los spans con su `data-idx`.
+Comparar palabra por palabra **por posición** no funciona, porque el backend cambia el número
+de palabras: una etiqueta sustituye a varias, colapsa espacios, fusiona etiquetas repetidas y
+elimina la firma. Hasta la 4.2.0 se hacía así, y a partir de la primera diferencia las
+etiquetas caían sobre palabras equivocadas.
 
-`quitarAnonimizacion(span)` devuelve el texto original y además apunta la palabra en
+`etiquetarPalabras()` busca **anclas**: palabras normales del texto anonimizado que también
+están en el original. Lo que queda entre dos anclas es un hueco:
+
+- si en el hueco del anonimizado hay etiquetas, las palabras originales se reparten entre ellas
+  (las que sobran van a la primera: "Juan Pérez García" es un solo `[NOMBRE]`);
+- si el hueco del original no tiene nada enfrente, el backend lo eliminó y no se muestra;
+- en cualquier otro caso, las palabras se quedan como están.
+
+Para no anclar palabras comunes ("de", "la") en el sitio equivocado, un ancla se confirma con
+la palabra siguiente, salvo que esté muy cerca (5 palabras como mucho). Las etiquetas con
+puntuación pegada, como `[NOMBRE],`, se reconocen igual.
+
+`combinarMetodos()` junta los métodos activos con la prioridad **IA > RegEx > Diccionario**, y
+`agruparFragmentos()` convierte el resultado en una lista de fragmentos: texto normal o
+entidades, donde una entidad de varias palabras es un solo fragmento.
+
+`merge.js` es la parte que sí toca el DOM. `pintarFragmentos()` genera los spans con su
+`data-idx`, escapando el texto con `escapeHtml()`, y respeta las entidades que hayas excluido.
+`quitarAnonimizacion(span)` devuelve el texto original y además lo apunta en
 `palabrasExcluidas`, para que no vuelva a tacharse en esta página.
 
 ### 6.8. `anonymize/run.js` y `anonymize/review.js`
@@ -778,15 +859,19 @@ Son los dos modos de anonimizar:
 
 `run.js` tiene `updateText()`, que anonimiza y ya está, sin preguntar nada. Se usa cuando
 cambias de página, cuando tocas los ajustes (con 400 ms de espera para no lanzar una petición
-por cada clic) y después de añadir o quitar algo del diccionario.
+por cada clic) y después de añadir o quitar algo del diccionario. También tiene lo que comparten
+los dos modos: leer la página actual y llamar a los métodos activos.
 
-`review.js` es lo que hace el botón **Anonimizar**: busca las etiquetas en el resultado,
-agrupa las direcciones con `groupEntities()` y va preguntando una por una con tres opciones
-(*Anonimizar*, *Dejar como está*, *Cancelar*). Lo de agrupar direcciones es porque una
-dirección se detecta como varios tokens seguidos y, sin agrupar, te preguntaría cuatro veces
-por la misma calle. Si dices que no a una entidad, se restaura en todos los métodos a la vez y
-queda excluida. *Cancelar* corta las preguntas que queden, pero conserva lo que ya hubieras
-decidido.
+Si el backend responde con error, el panel derecho muestra "No se pudo anonimizar" y el
+motivo. **Nunca se muestra el texto original como si estuviera anonimizado**, que es lo que
+pasaba hasta la 4.2.0.
+
+`review.js` es lo que hace el botón **Anonimizar**: calcula las entidades con `align.js` y va
+preguntando una por una con tres opciones (*Anonimizar*, *Dejar como está*, *Cancelar*). Cada
+pregunta es una entidad completa, sea "Juan Pérez" o una dirección entera, y no palabra a
+palabra. Si dices que no a una entidad, se restaura en todos los métodos a la vez y queda
+excluida, y si el mismo texto vuelve a salir en la página no se pregunta otra vez. *Cancelar*
+corta las preguntas que queden, pero conserva lo que ya hubieras decidido.
 
 ### 6.9. `ui/admin.js`
 
@@ -828,7 +913,7 @@ llegado.
 | `theme.js` | Modo oscuro, que se recuerda |
 | `toast.js` | Los avisos que salen abajo a la derecha |
 | `search.js` | Buscar y resaltar sin romper las etiquetas ya puestas |
-| `export.js` | Guardar en PDF (con jsPDF), TXT y JSON, e imprimir |
+| `export.js` | Guardar en PDF (con jsPDF), TXT y JSON, e imprimir (con el texto escapado) |
 
 De `search.js` merece la pena un apunte: al resaltar recorre los nodos de texto con un
 `TreeWalker` que **rechaza** los que estén dentro de una etiqueta anonimizada. Si no lo
@@ -1023,10 +1108,11 @@ nota en pantalla.
 ## 12. Tests
 
 ```bash
-python -m pytest
+python -m pytest    # backend
+npm test            # alineación del frontend (node:test, sin dependencias)
 ```
 
-67 tests en `tests/test_backend.py`. Por áreas:
+84 tests de Python en `tests/test_backend.py`. Por áreas:
 
 | Área | Qué comprueba |
 |---|---|
@@ -1041,10 +1127,17 @@ python -m pytest
 | Panel | 403 para quien no es admin, alta y gestión, no quitarse permisos, que siempre quede un admin |
 | Estadísticas | El resumen y que las altas nuevas respeten el periodo |
 | Monitor | Porcentajes con y sin límites, contenedor parado, CPU aún sin datos, los tres motivos de "sin datos", los filtros de cada consulta y la ruta (401, 403 sin consultar a Prometheus, 200) |
+| Errores | Que los errores son JSON y no se cachean, que un error interno no enseña detalles, los campos extra de `ApiError` y los 400 por cuerpo o `tipos` inválidos |
+| Diccionario | Que solo censura palabras completas |
 
 La fixture `env` monta una carpeta temporal y reemplaza `server.models` por un doble, así que
 los tests no cargan los modelos ni tocan los datos reales. Los del monitor sustituyen
 `resources.query()` por respuestas fijas, así que tampoco necesitan Docker.
+
+Los 13 tests de `tests/frontend/align.test.js` prueban `align.js` con casos reales que antes
+fallaban: entidades de varias palabras, espacios múltiples, firma eliminada, etiquetas con
+puntuación pegada, palabras comunes y la prioridad entre métodos. Usan el `node:test` que trae
+Node, así que no añaden dependencias.
 
 `test_clave_secreta_se_crea_una_vez_con_permisos_restringidos` falla en Windows: comprueba
 permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
@@ -1064,11 +1157,11 @@ permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 | Cookie `HttpOnly` y `SameSite=Lax` | `auth.init_auth` | Que se pueda robar la sesión desde JavaScript |
 | `Cache-Control: no-store` | `auth._no_store` | Que queden respuestas con datos en la caché del navegador |
 | `textContent` en vez de `innerHTML` | `ui/admin.js`, `ui/modals.js`, `ui/resourceMonitor.js` | XSS a través de nombres y palabras escritos por otros |
-| `escapeHtml()` en el resultado | `anonymize/merge.js` | XSS a través del contenido del propio PDF |
+| `escapeHtml()` en el resultado y al imprimir | `anonymize/merge.js`, `export.js` | XSS a través del contenido del propio PDF |
 | Escritura atómica | `storage.atomic_write_json` | Quedarse con un `users.json` partido por la mitad |
 | Auditoría sin datos personales | `audit.log_event` | Que el registro acabe siendo la fuga que querías evitar |
 | Depurador apagado | `backend.py` | Ejecución de código desde la página de error de Werkzeug |
-| Errores genéricos al cliente | `backend._unexpected_error` | Enseñar rutas, versiones y trazas a quien provoque un fallo |
+| Errores genéricos al cliente | `errors.register_error_handlers` | Enseñar rutas, versiones y trazas a quien provoque un fallo |
 | cAdvisor y Prometheus sin puertos | `compose.yaml` | Que cualquiera de la red lea las métricas de herramientas sin login |
 | Sin socket de Docker en `api` | `compose.yaml` | Que un fallo en la web dé control sobre la máquina |
 
@@ -1105,17 +1198,19 @@ permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 
 ## 15. Limitaciones pendientes
 
-### `/redact-firma` no existe
+### La firma se sigue viendo en el panel izquierdo
 
-`src/pdf.js` llama a `/redact-firma` al abrir un documento, pero **esa ruta no está en el
-backend, y tampoco estaba en la V3**: el frontend ya la llamaba entonces sin que existiera.
-La llamada falla, el `try/catch` carga el PDF original y la aplicación funciona con
-normalidad, así que no se nota a simple vista, pero **la firma digital no se quita del PDF que
-se muestra**.
+El panel izquierdo muestra el texto tal como sale del PDF, con la firma electrónica. Del panel
+derecho sí desaparece, porque `remove_firma()` se ejecuta en el servidor dentro de los dos
+motores. Hasta la 4.2.0 el frontend llamaba a `/redact-firma` para quitarla también del PDF,
+pero esa ruta no existió nunca (tampoco en la V3), así que en la 4.2.1 se quitó la llamada.
 
-Esto no afecta al texto anonimizado: `remove_firma()` se ejecuta en el servidor dentro de los
-dos motores, así que la firma desaparece igual del panel derecho. Queda por decidir si se
-implementa la ruta o se quita la llamada del frontend.
+### Firma eliminada justo después de una etiqueta
+
+Si el backend elimina un trozo de firma que va justo detrás de una etiqueta, `align.js` no
+puede saber dónde acaba la entidad y mete ese trozo dentro de ella. En pantalla no se ve,
+porque queda tapado por la etiqueta, pero al restaurarla con un clic aparece junto al texto
+original. Hay un test que lo documenta (`LIMITACIÓN CONOCIDA` en `align.test.js`).
 
 ### La pestaña de palabras globales está vacía
 
@@ -1157,65 +1252,67 @@ moverlo a algo compartido.
 
 ## 16. Tamaño de los archivos
 
-Contando todas las líneas de cada archivo, en la 4.2.0.
+Contando todas las líneas de cada archivo, en la 4.2.1.
 
 ### Backend
 
 | Archivo | Líneas |
 |---|---:|
-| `backend.py` | 63 |
+| `backend.py` | 52 |
 | `manage_users.py` | 109 |
 | `server/anonymizers.py` | 204 |
 | `server/audit.py` | 79 |
-| `server/auth.py` | 234 |
+| `server/auth.py` | 233 |
 | `server/config.py` | 98 |
+| `server/errors.py` | 83 |
 | `server/models.py` | 22 |
 | `server/patterns.py` | 78 |
 | `server/resources.py` | 169 |
 | `server/routes_admin.py` | 129 |
-| `server/routes_anonymize.py` | 74 |
+| `server/routes_anonymize.py` | 81 |
 | `server/routes_lists.py` | 128 |
 | `server/stats.py` | 50 |
 | `server/storage.py` | 50 |
 | `server/users.py` | 166 |
 | `server/wordlists.py` | 112 |
-| **Total** | **1 765** |
+| **Total** | **1 843** |
 
 ### Frontend
 
 | Archivo | Líneas |
 |---|---:|
 | `src/main.js` | 20 |
-| `src/api.js` | 41 |
+| `src/api.js` | 80 |
 | `src/auth.js` | 150 |
-| `src/config.js` | 30 |
+| `src/config.js` | 34 |
 | `src/dom.js` | 8 |
-| `src/export.js` | 86 |
-| `src/pdf.js` | 105 |
+| `src/export.js` | 89 |
+| `src/pdf.js` | 83 |
 | `src/search.js` | 73 |
 | `src/state.js` | 25 |
-| `src/utils.js` | 13 |
-| `src/anonymize/merge.js` | 137 |
-| `src/anonymize/review.js` | 160 |
-| `src/anonymize/run.js` | 59 |
+| `src/utils.js` | 7 |
+| `src/anonymize/align.js` | 148 |
+| `src/anonymize/merge.js` | 80 |
+| `src/anonymize/review.js` | 74 |
+| `src/anonymize/run.js` | 73 |
 | `src/ui/admin.js` | 276 |
 | `src/ui/adminStats.js` | 74 |
-| `src/ui/contextMenu.js` | 92 |
-| `src/ui/modals.js` | 106 |
+| `src/ui/contextMenu.js` | 93 |
+| `src/ui/modals.js` | 110 |
 | `src/ui/resourceMonitor.js` | 191 |
 | `src/ui/settings.js` | 62 |
 | `src/ui/theme.js` | 41 |
 | `src/ui/toast.js` | 16 |
-| **Total JavaScript** | **1 765** |
+| **Total JavaScript** | **1 807** |
 | `src/style.css` | 1 602 |
 | `index.html` | 404 |
 
 ### Comparación con la V3
 
-| | V3 (3.0.0) | V4 (4.2.0) |
+| | V3 (3.0.0) | V4 (4.2.1) |
 |---|---:|---:|
-| `backend.py` | 608 | 63, más 1 593 repartidas en `server/` |
-| `main.js` | 847 | 20, más 1 745 repartidas en módulos |
+| `backend.py` | 608 | 52, más 1 682 repartidas en `server/` |
+| `main.js` | 847 | 20, más 1 787 repartidas en módulos |
 | `style.css` | 993 | 1 602 |
 | `index.html` | 282 | 404 |
-| Tests | 0 | 855 |
+| Tests | 0 | 1 010 |
