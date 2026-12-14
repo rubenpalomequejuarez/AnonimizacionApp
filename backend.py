@@ -5,6 +5,7 @@ from flask import Flask
 
 from server import users
 from server.auth import init_auth
+from server.chat import chat_bp
 from server.errors import register_error_handlers
 from server.routes_admin import admin_bp
 from server.routes_anonymize import anonymize_bp
@@ -22,6 +23,7 @@ app = Flask(__name__, static_folder=None)
 init_auth(app)
 
 app.register_blueprint(anonymize_bp)
+app.register_blueprint(chat_bp)
 app.register_blueprint(lists_bp)
 app.register_blueprint(admin_bp)
 

@@ -39,6 +39,7 @@ def env(tmp_path, monkeypatch):
         users=importlib.import_module("server.users"),
         audit=importlib.import_module("server.audit"),
         auth=importlib.import_module("server.auth"),
+        chat=importlib.import_module("server.chat"),
         config=importlib.import_module("server.config"),
         stats=importlib.import_module("server.stats"),
         resources=importlib.import_module("server.resources"),
