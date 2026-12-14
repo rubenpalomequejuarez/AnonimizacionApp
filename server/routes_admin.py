@@ -15,7 +15,7 @@ Estadísticas:
   GET  /admin/stats                     -> resumen del periodo (STATS_PERIOD_DAYS)
 
 Recursos de los contenedores (datos de cAdvisor guardados en Prometheus):
-  GET  /admin/resources                 -> CPU y memoria de api y web
+  GET  /admin/resources                 -> CPU y memoria de api, web y ollama
 
 Nunca se registra la contraseña en la auditoría.
 """

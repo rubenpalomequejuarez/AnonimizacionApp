@@ -3,7 +3,7 @@ import { fetchApiStatus } from '../api.js'
 // ===========================================
 // MONITOR DE RECURSOS (esquina inferior izquierda, solo admins)
 // Consulta GET /admin/resources cada INTERVALO_MS y pinta CPU y RAM de cada
-// contenedor (api, web). Los datos los mide cAdvisor y los guarda Prometheus.
+// contenedor (api, web y Ollama). Los datos los mide cAdvisor y los guarda Prometheus.
 // Lo arranca y lo para admin.js, igual que el botón de Administración: ocultarlo es
 // comodidad; la protección real es el 403 del servidor a quien no sea admin.
 // ===========================================
@@ -14,7 +14,7 @@ const UMBRAL_ALTO    = 70     // % a partir del cual la barra se pone ámbar
 const UMBRAL_CRITICO = 90     // % a partir del cual la barra se pone roja
 
 // Nombre visible de cada servicio de compose.yaml (si falta, se muestra el del servicio).
-const NOMBRES = { api: 'Backend', web: 'Web' }
+const NOMBRES = { api: 'Backend', web: 'Web', ollama: 'Modelos locales (Ollama)' }
 
 // Texto para cada motivo de "available: false" que envía server/resources.py.
 const AVISOS = {

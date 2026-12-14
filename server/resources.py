@@ -1,9 +1,9 @@
-"""Uso de CPU y memoria de los contenedores de la aplicación (api y web).
+"""Uso de CPU y memoria de los contenedores de la aplicación (api, web y ollama).
 
 De dónde salen los datos
 ------------------------
   cAdvisor   mide todos los contenedores desde fuera (lee los cgroups de la VM de Docker).
-  Prometheus recoge esas métricas cada 10 s y las guarda unos días (monitoring/prometheus.yml).
+  Prometheus recoge esas métricas cada 1 s y las guarda unos días (monitoring/prometheus.yml).
   Este módulo consulta a Prometheus por HTTP con PromQL: GET <PROMETHEUS_URL>/api/v1/query.
 
 Ninguno de los dos tiene login ni puertos publicados: solo el backend llega a ellos,

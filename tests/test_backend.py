@@ -683,17 +683,19 @@ def _por_servicio(resumen):
 
 
 def test_recursos_sin_limites_usan_los_nucleos_y_la_ram_de_la_maquina(env, monkeypatch):
-    _fake_prometheus(env, monkeypatch, cpu={"api": 2.0, "web": 0.04},
-                     mem={"api": GiB, "web": 100 * MiB}, mem_limit={"api": 0, "web": 0})
+    _fake_prometheus(env, monkeypatch, cpu={"api": 2.0, "web": 0.04, "ollama": 0.5},
+                     mem={"api": GiB, "web": 100 * MiB, "ollama": 2 * GiB},
+                     mem_limit={"api": 0, "web": 0, "ollama": 0})
     r = env.resources.summary()
     assert r["available"] is True
-    assert [c["service"] for c in r["containers"]] == ["api", "web"]     # orden de MONITORED_SERVICES
-    api, web = _por_servicio(r)["api"], _por_servicio(r)["web"]
+    assert [c["service"] for c in r["containers"]] == ["api", "web", "ollama"]
+    api, web, ollama = (_por_servicio(r)[name] for name in ("api", "web", "ollama"))
     assert api["running"] is True
     assert api["cpu"] == {"percent": 50.0, "cores_used": 2.0, "cores_limit": 4.0}
     assert api["memory"] == {"percent": 12.5, "used_bytes": GiB, "limit_bytes": 8 * GiB, "limited": False}
     assert web["cpu"]["percent"] == 1.0
     assert web["memory"]["percent"] == 1.2                                 # 100 MiB de 8 GiB
+    assert ollama["memory"]["percent"] == 25.0
 
 
 def test_recursos_con_limites_de_docker(env, monkeypatch):
@@ -748,7 +750,7 @@ def test_recursos_las_consultas_filtran_por_proyecto_y_servicio(env, monkeypatch
     assert de_contenedor
     for q in de_contenedor:
         assert 'container_label_com_docker_compose_project="proyecto"' in q
-        assert 'container_label_com_docker_compose_service=~"api|web"' in q
+        assert 'container_label_com_docker_compose_service=~"api|web|ollama"' in q
         assert 'container_label_com_docker_compose_oneoff="False"' in q      # fuera `docker run` manuales
 
     consultas = _fake_prometheus(env, monkeypatch, mem={"api": GiB}, proyecto="")
@@ -827,8 +829,9 @@ def test_un_usuario_normal_no_ve_los_recursos(env, monkeypatch):
 
 
 def test_admin_ve_los_recursos(env, monkeypatch):
-    _fake_prometheus(env, monkeypatch, cpu={"api": 1.0, "web": 0.0},
-                     mem={"api": GiB, "web": 100 * MiB}, mem_limit={"api": 0, "web": 0})
+    _fake_prometheus(env, monkeypatch, cpu={"api": 1.0, "web": 0.0, "ollama": 0.2},
+                     mem={"api": GiB, "web": 100 * MiB, "ollama": 2 * GiB},
+                     mem_limit={"api": 0, "web": 0, "ollama": 0})
     c = env.login("jefa", role="admin")
     r = c.get("/admin/resources")
     assert r.status_code == 200
@@ -836,6 +839,7 @@ def test_admin_ve_los_recursos(env, monkeypatch):
     assert body["available"] is True
     assert _por_servicio(body)["api"]["cpu"]["percent"] == 25.0
     assert _por_servicio(body)["web"]["memory"]["used_bytes"] == 100 * MiB
+    assert _por_servicio(body)["ollama"]["memory"]["used_bytes"] == 2 * GiB
 
 
 def test_admin_sin_monitor_configurado_recibe_no_disponible(env, monkeypatch):

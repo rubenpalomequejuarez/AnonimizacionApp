@@ -81,7 +81,7 @@ STATS_PERIOD_DAYS = 30
 # # cAdvisor mide los contenedores, Prometheus guarda las métricas y el backend las consulta.
 PROMETHEUS_URL     = os.environ.get("ANON_PROMETHEUS_URL", "").rstrip("/")   # vacío = monitor desactivado
 COMPOSE_PROJECT    = os.environ.get("ANON_COMPOSE_PROJECT", "")              # vacío = cualquier proyecto
-MONITORED_SERVICES = ("api", "web")   # servicios de compose.yaml que se muestran, en este orden
+MONITORED_SERVICES = ("api", "web", "ollama")   # servicios de compose.yaml que se muestran, en este orden
 PROMETHEUS_TIMEOUT = 2                # segundos por consulta
 CPU_RATE_WINDOW = "5s"                # media de unas 5 muestras: reacciona rápido sin dar saltos
 MAX_WORD_LENGTH = 200                 # Longitud máxima de una palabra de diccionario / lista
