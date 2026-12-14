@@ -15,7 +15,7 @@ from .errors import ApiError, PeticionInvalida, json_body
 chat_bp = Blueprint("chat", __name__, url_prefix="/chat")
 
 OLLAMA_URL = os.environ.get("ANON_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-CHAT_MODEL = os.environ.get("ANON_CHAT_MODEL", "gemma3:4b")
+CHAT_MODEL = os.environ.get("ANON_CHAT_MODEL", "gemma3:1b")
 EMBEDDING_MODEL = os.environ.get("ANON_EMBEDDING_MODEL", "embeddinggemma-2:270m")
 MAX_DOCUMENT_CHARS = 500_000
 MAX_DOCUMENT_PAGES = 500

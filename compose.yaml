@@ -17,7 +17,7 @@ services:
     image: ollama/ollama@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     environment:
       OLLAMA_HOST: http://ollama:11434
-      ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-gemma3:4b}
+      ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-gemma3:1b}
       ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-embeddinggemma-2:270m}
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -36,7 +36,7 @@ services:
       FLASK_HOST: 0.0.0.0
       HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
       ANON_OLLAMA_URL: http://ollama:11434
-      ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-gemma3:4b}
+      ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-gemma3:1b}
       ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-embeddinggemma-2:270m}
       ANON_CHAT_MAX_DISTANCE: ${ANON_CHAT_MAX_DISTANCE:-0.65}
       # Orígenes desde los que se aceptan cambios. Si se abre a la red, añadir la dirección en .env

@@ -133,7 +133,7 @@ def test_respuesta_cita_paginas_de_los_fragmentos_usados(env, monkeypatch):
         "sources": [{"page": 2}, {"page": 4}],
     }
     assert captured["endpoint"] == "/api/chat"
-    assert captured["payload"]["model"] == "gemma3:4b"
+    assert captured["payload"]["model"] == "gemma3:1b"
     assert captured["payload"]["options"]["num_ctx"] == 4096
 
 
