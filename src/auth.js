@@ -1,6 +1,7 @@
 import { state } from './state.js'
 import { fetchApiStatus, setUnauthorizedHandler } from './api.js'
 import { reiniciarVisor } from './pdf.js'
+import { limpiarDocumentoChat } from './ui/chatbot.js'
 import { actualizarVisibilidadAdmin, limpiarAdmin } from './ui/admin.js'
 
 // ===========================================
@@ -51,6 +52,11 @@ function limpiarDatosLocales() {
     const modal = document.getElementById(id)
     if (modal) modal.style.display = 'none'
   })
+  const modalChat = document.getElementById('modal-chat')
+  if (modalChat) {
+    modalChat.hidden = true
+    modalChat.style.removeProperty('display')
+  }
   document.getElementById('lista-diccionario').innerHTML = ''
   limpiarAdmin()
   state.usuario = null
@@ -143,6 +149,7 @@ formulario.addEventListener('submit', async (e) => {
 
 // Solicita cerrar la sesión en el servidor y limpia siempre el estado del cliente.
 document.getElementById('boton-salir').addEventListener('click', async () => {
+  await limpiarDocumentoChat()
   try {
     await fetchApiStatus('/logout', {}, { silent401: true })
   } catch { /* aunque falle la red, se cierra en el cliente */ }

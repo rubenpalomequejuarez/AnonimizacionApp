@@ -14,6 +14,9 @@ export const state = {
   palabrasExcluidas:   new Set(),
   // Usuario de la sesión iniciada: { username, role }.
   usuario:             null,
+  // Índice temporal del documento actual en el backend y últimos turnos del chat.
+  chatDocumentId:      null,
+  chatHistory:         [],
 }
 
 // Métodos de anonimización activos y tipos de entidad que procesa la IA.

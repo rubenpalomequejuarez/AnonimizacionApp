@@ -41,11 +41,13 @@ export function describirError(err) {
 // Devuelve { ok, status, data }. Un 401 avisa al manejador de sesión y lanza SesionCaducada
 // (salvo con silent401, que usa el propio login para mostrar "contraseña incorrecta").
 // Un fallo de red lanza ErrorConexion. Los demás códigos se devuelven sin lanzar.
-export async function fetchApiStatus(endpoint, body = null, { silent401 = false } = {}) {
-  // Con body realiza POST JSON; sin body realiza GET.
-  const options = body
-    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-    : { method: 'GET' }
+export async function fetchApiStatus(endpoint, body = null, { silent401 = false, method = null } = {}) {
+  // Por defecto, con body realiza POST y sin body realiza GET.
+  const options = { method: method || (body ? 'POST' : 'GET') }
+  if (body !== null) {
+    options.headers = { 'Content-Type': 'application/json' }
+    options.body = JSON.stringify(body)
+  }
 
   // Incluye credenciales de la misma web para que el servidor pueda validar la sesión.
   let res

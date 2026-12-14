@@ -1289,6 +1289,117 @@ body.oscuro * { scrollbar-color: #64748b transparent; }
 
 
 /* ============================================================
+   CHAT LOCAL SOBRE EL PDF ACTIVO
+   ============================================================ */
+
+.chat-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 12px;
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+  background: var(--fondo);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+
+.chat-encabezado {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.chat-encabezado h2 { font-size: 18px; }
+.chat-encabezado p,
+.chat-aviso { color: var(--gris-texto); font-size: 12px; }
+
+.chat-estado {
+  margin: 12px 16px 0;
+  color: var(--gris-texto);
+  font-size: 12px;
+}
+
+.chat-estado-error { color: #b42318; }
+
+.chat-mensajes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 160px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.chat-mensaje {
+  max-width: 92%;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.chat-mensaje p { white-space: pre-wrap; }
+.chat-mensaje strong { display: block; margin-bottom: 3px; font-size: 12px; }
+.chat-mensaje-user { align-self: flex-end; background: var(--verde-ja-claro); }
+.chat-mensaje-assistant { align-self: flex-start; background: var(--fondo); }
+.chat-mensaje .chat-fuentes { margin-top: 6px; font-size: 12px; font-weight: 600; }
+
+.chat-formulario {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--borde);
+}
+
+.chat-formulario textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  padding: 9px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+}
+
+.chat-formulario textarea:focus {
+  outline: 2px solid var(--verde-ja);
+  outline-offset: 1px;
+}
+
+.chat-formulario button { flex-shrink: 0; }
+.chat-aviso { padding: 0 16px 12px; }
+.navegacion-acciones .boton:disabled { opacity: 0.6; cursor: not-allowed; }
+
+body.oscuro .chat-estado-error { color: #fca5a5; }
+body.oscuro .chat-mensaje-user { background: #123822; }
+
+@media (max-width: 700px) {
+  .chat-modal { padding: 0; }
+  .chat-panel { width: 100%; max-height: 100vh; border-radius: 0; }
+}
+
+
+/* ============================================================
    MODAL ADMINISTRACIÓN
    Reutiliza encabezado y secciones del modal de ajustes.
    ============================================================ */

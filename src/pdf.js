@@ -5,8 +5,10 @@ import { state } from './state.js'
 import { output } from './dom.js'
 import { reaplicarBusqueda } from './search.js'
 import { updateText } from './anonymize/run.js'
+import { indexarDocumentoChat, limpiarDocumentoChat, mostrarErrorChat } from './ui/chatbot.js'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker
+let pdfLoadGeneration = 0
 
 // ===========================================
 // PDF — RENDERIZADO Y CARGA
@@ -37,13 +39,36 @@ document.getElementById('entrada-archivo').addEventListener('change', async (e) 
   const file = e.target.files[0]
   if (!file) return
 
+  const generation = ++pdfLoadGeneration
+  await limpiarDocumentoChat()
+  if (generation !== pdfLoadGeneration) return
   state.palabrasExcluidas = new Set()
   const typedarray = new Uint8Array(await file.arrayBuffer())
-  state.pdfDoc     = await pdfjsLib.getDocument(typedarray).promise
+  const pdfDoc = await pdfjsLib.getDocument(typedarray).promise
+  if (generation !== pdfLoadGeneration) return
+  state.pdfDoc = pdfDoc
   state.totalPages = state.pdfDoc.numPages
   state.pageNum    = 1
   await renderPage(state.pageNum)
   updateText()
+  try {
+    const pages = []
+    for (let pageNum = 1; pageNum <= state.totalPages; pageNum++) {
+      if (generation !== pdfLoadGeneration) return
+      const page = await pdfDoc.getPage(pageNum)
+      const content = await page.getTextContent()
+      pages.push({
+        page: pageNum,
+        text: content.items.map(item => item.str).join(' '),
+      })
+    }
+    if (generation !== pdfLoadGeneration) return
+    await indexarDocumentoChat(pages)
+  } catch (err) {
+    if (generation === pdfLoadGeneration) {
+      mostrarErrorChat(`No se pudo leer el texto del PDF para el chat: ${err.message}`)
+    }
+  }
 })
 
 // ===========================================
@@ -70,6 +95,8 @@ document.getElementById('boton-siguiente-derecho').onclick = () => {
 
 // Limpia el visor, los campos de búsqueda y el estado asociado al documento abierto.
 export function reiniciarVisor() {
+  pdfLoadGeneration++
+  void limpiarDocumentoChat()
   output.innerHTML = ''
   document.getElementById('entrada-archivo').value = ''
   document.getElementById('capa-texto').innerHTML            = ''
