@@ -14,6 +14,8 @@ Andalucía.
 - Detecta nombres, lugares, organizaciones, fechas, profesiones, edades, correos, teléfonos,
   DNI y direcciones con tres métodos combinables: IA, expresiones regulares y un diccionario
   propio.
+- Permite preguntar en un chat local sobre el PDF abierto y cita las páginas usadas; no cambia
+  el documento.
 - Pregunta entidad por entidad antes de anonimizar, y cualquier etiqueta se puede deshacer
   con un clic.
 - Exporta el resultado a PDF, TXT o JSON, o lo imprime.
@@ -40,6 +42,9 @@ registro de cambios.
 - **Con Docker (recomendado):** Docker Desktop.
 - **Sin Docker:** Python 3.10 o superior y Node.js 18 o superior.
 - Unos 4 GB de RAM libres para los modelos de IA; con 8 GB va holgado.
+- El chat usa `gemma3:1b` por defecto. En una prueba sintética local, las respuestas tardaron
+  28 s y 19 s, respectivamente, ejecutándose en CPU; el resultado real depende del equipo y del
+  documento.
 
 ## Instalación
 
@@ -49,14 +54,25 @@ registro de cambios.
 docker compose up -d --build
 ```
 
-Se levantan cuatro contenedores: `api` (Flask), `web` (Vite), `cadvisor` y `prometheus`.
-La primera vez tarda bastante porque descarga PyTorch, Transformers y los modelos de IA; los
-modelos quedan en un volumen y las siguientes veces arranca mucho más rápido. La web no
-arranca hasta que la API ha cargado los modelos.
+Se levantan cinco servicios permanentes: `api` (Flask), `web` (Vite), `ollama`, `cadvisor` y
+`prometheus`. El servicio de una sola ejecución `ollama-models` descarga
+`gemma3:1b` y `embeddinggemma-2:270m` la primera vez y termina. También se descargan PyTorch,
+Transformers y los modelos de anonimización. Los modelos de Ollama quedan en un volumen y no
+se vuelven a descargar en siguientes arranques. Ollama no publica ningún puerto al host.
+La web no arranca hasta que la API ha cargado los modelos.
 
 Si quieres cambiar algo de la configuración, copia `.env.example` como `.env` y edítalo.
 
 ### Sin Docker
+
+Para el chat, inicia Ollama localmente y descarga los mismos modelos:
+
+```bash
+ollama pull gemma3:1b
+ollama pull embeddinggemma-2:270m
+```
+
+Antes de arrancar el backend, define `ANON_OLLAMA_URL=http://127.0.0.1:11434` en su entorno.
 
 Backend, en una terminal:
 
@@ -113,6 +129,7 @@ botones de la cabecera son:
 | Botón | Para qué |
 |---|---|
 | **Abrir PDF** | Carga un documento |
+| **Preguntar al PDF** | Abre un chat de solo lectura con el documento actual; cita páginas |
 | **Anonimizar** | Detecta los datos personales y pregunta uno por uno si se tachan |
 | **Guardar** | Exporta el resultado a `.pdf`, `.txt` o `.json` |
 | **Imprimir** | Imprime el resultado |
@@ -163,7 +180,15 @@ Los administradores ven el botón **Administración**, con dos pestañas:
   de los últimos 30 días.
 
 Además, en la esquina inferior izquierda ven el **monitor de recursos**: CPU y memoria del
-backend y de la web, actualizado cada segundo. La barra se pone ámbar al 70 % y roja al 90 %.
+backend, la web y Ollama, actualizado cada segundo. La barra se pone ámbar al 70 % y roja al
+90 %.
+
+El chat prepara el texto de todas las páginas al abrir el PDF. Solo responde sobre texto que
+puede recuperar del documento, muestra las páginas de referencia y no ejecuta acciones. Los
+PDF escaneados sin capa de texto requieren OCR, que todavía no está incluido. El índice queda
+en memoria del backend, se elimina al cerrar o reiniciar el documento y caduca tras dos horas
+sin actividad; si el PDF queda abandonado, el backend lo purga al recibir la siguiente petición
+de chat. Ni el contenido del PDF ni las preguntas se escriben en la auditoría.
 
 Un administrador no puede quitarse el rol ni desactivarse a sí mismo, y siempre tiene que
 quedar al menos uno activo. Para cambiar tu propia contraseña usa
@@ -194,11 +219,16 @@ Con Docker, antepón `docker compose exec api`. Los cambios se aplican sin reini
 | `ANON_DATA_DIR` | raíz del proyecto | Carpeta de los datos |
 | `ANON_SECRET_KEY` | — | Clave de firma de las sesiones; si falta, se usa `secret.key` |
 | `ANON_SESSION_HOURS` | `8` | Duración de la sesión |
+| `ANON_OLLAMA_URL` | `http://127.0.0.1:11434` | Dirección de Ollama; Compose la fija a la red interna |
+| `ANON_CHAT_MODEL` | `gemma3:1b` | Modelo generativo local de Ollama |
+| `ANON_EMBEDDING_MODEL` | `embeddinggemma-2:270m` | Modelo local de embeddings |
+| `ANON_CHAT_MAX_DISTANCE` | `0.65` | Distancia máxima inicial para aceptar un fragmento recuperado |
 | `ANON_PROMETHEUS_URL` | — | Dirección de Prometheus. Vacía, el monitor queda desactivado |
 | `FLASK_DEBUG` | `0` | Con `1` activa el depurador. Nunca en producción |
 
-Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY` y `ANON_ALLOWED_ORIGINS` van en el `.env`;
-el resto las fija `compose.yaml`. Sin Docker, todas se definen como variables del sistema.
+Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY`, `ANON_ALLOWED_ORIGINS` y los ajustes del chat
+van en el `.env`; el resto las fija `compose.yaml`. Sin Docker, todas se definen como variables
+del sistema.
 
 Para usar la aplicación desde otros equipos de la red, pon en el `.env`
 `BIND_HOST=0.0.0.0` y añade a `ANON_ALLOWED_ORIGINS` la dirección con la que se entra (por
@@ -219,6 +249,8 @@ Los datos se guardan en archivos dentro de `ANON_DATA_DIR`:
 `users.json`, `secret.key` y `audit.jsonl` no deben subirse nunca al repositorio: ya están
 en `.gitignore`.
 
+El índice de Chroma del PDF activo es efímero: vive en memoria y no se añade a esos archivos.
+
 ## Tests
 
 ```bash
@@ -235,6 +267,8 @@ extra.
 
 - **El modelo de IA solo lee unas 400 palabras por página.** Si una página tiene más, lo que
   queda al final no se analiza y no se avisa. Es la limitación más seria.
+- **El chat necesita texto extraíble del PDF.** Los documentos escaneados no se pueden consultar
+  hasta incorporar OCR. Las respuestas pueden equivocarse: hay que comprobar las páginas citadas.
 - **En textos jurídicos y administrativos el modelo se equivoca más**, porque está entrenado
   con español general.
 - **La firma digital se sigue viendo en el panel izquierdo**, que muestra el PDF tal cual. Del

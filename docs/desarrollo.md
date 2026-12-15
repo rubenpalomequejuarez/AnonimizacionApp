@@ -50,9 +50,10 @@ Lo que se usa:
 | Frontend | Vite 8, JavaScript con módulos ES, pdfjs-dist 5 |
 | Backend | Python 3.12 con Flask 3.1 |
 | Detección de entidades | PyTorch 2.15, Transformers 5.23 (`BSC-LT/roberta_model_for_anonimization`) y spaCy 3.8 (`es_core_news_lg`) |
+| Chat local | ChromaDB 1.5.9 en memoria, Ollama con `gemma3:1b` y `embeddinggemma-2:270m` |
 | Sesiones | Cookie firmada de Flask, contraseñas con los hashes de Werkzeug |
 | Estilos | CSS a mano, con variables propias y sin frameworks |
-| Despliegue | Docker Compose: API, web, cAdvisor y Prometheus |
+| Despliegue | Docker Compose: API, web, Ollama, cAdvisor y Prometheus |
 | Monitorización | cAdvisor 0.61 y Prometheus 3.5 (LTS) |
 | Tests | pytest para el backend y `node:test` para la alineación del frontend |
 
@@ -204,10 +205,13 @@ final, nunca se relee ni se reescribe entero. La razón es que así, si el proce
 mitad de una escritura, como mucho se estropea la última línea; el resto del historial queda
 intacto.
 
-Lo que **no** se guarda nunca: el texto de los documentos y el contenido de las palabras del
-diccionario. De una palabra se apunta su longitud (`word_len`), no la palabra. Sería bastante
-absurdo montar una herramienta para quitar datos personales y acabar escribiéndolos todos en
-un log.
+La auditoría **no** guarda el texto de los documentos ni el contenido de las palabras del
+diccionario. De una palabra se apunta su longitud (`word_len`), no la palabra. El chat conserva
+temporalmente el texto del PDF y los fragmentos indexados en memoria para poder responder;
+ese índice pertenece al usuario, se elimina al cerrar el documento y caduca tras dos horas.
+La purga por caducidad es perezosa: se realiza en la siguiente petición de chat o indexación.
+Sería bastante absurdo montar una herramienta para quitar datos personales y acabar
+escribiéndolos todos en un log.
 
 Una línea tiene esta pinta:
 
@@ -273,8 +277,9 @@ compensaba. Quedan los tres de siempre: IA, RegEx y Diccionario.
 ### 2.9. Monitor de recursos
 
 Desde la 4.2.0, los administradores ven en la esquina inferior izquierda el uso de CPU y
-memoria de los contenedores `api` y `web`. La idea es saber de un vistazo si la aplicación va
-justa, por ejemplo mientras se anonimiza un PDF grande, sin abrir Docker Desktop.
+memoria de los contenedores `api`, `web` y `ollama`. La idea es saber de un vistazo si la
+aplicación va justa, por ejemplo mientras se anonimiza un PDF grande o se consulta el chat,
+sin abrir Docker Desktop.
 
 Se probaron dos formas más sencillas antes de llegar a la actual, y se descartaron:
 
@@ -290,7 +295,7 @@ La solución usa dos herramientas estándar:
 
 ```
 cAdvisor ── Prometheus la consulta cada 1 s ──► Prometheus ◄── PromQL ── Flask /admin/resources ◄── indicador
-(mide api y web)                                (guarda 7 días)          (solo admins)
+(mide api, web y ollama)                        (guarda 7 días)          (solo admins)
 ```
 
 **cAdvisor** mide todos los contenedores desde fuera, **Prometheus** guarda las métricas y el
@@ -341,6 +346,7 @@ proyecto/
 │   ├── patterns.py             Expresiones regulares compiladas
 │   ├── anonymizers.py          Los motores de anonimización
 │   ├── routes_anonymize.py     Rutas de anonimización
+│   ├── chat.py                 Chat local del PDF, Chroma efímero y cliente Ollama
 │   ├── routes_lists.py         Rutas de diccionario y listas
 │   └── routes_admin.py         Rutas del panel de administración
 ├── src/
@@ -361,6 +367,7 @@ proyecto/
 │   │   ├── run.js              Anonimizar sin preguntar y llamadas a la API
 │   │   └── review.js           Revisión entidad a entidad
 │   └── ui/
+│       ├── chatbot.js          Índice temporal del PDF y chat de solo lectura
 │       ├── admin.js            Panel de administración: usuarios
 │       ├── adminStats.js       Panel de administración: estadísticas
 │       ├── resourceMonitor.js  Monitor de recursos de la esquina
@@ -388,15 +395,19 @@ proyecto/
    aparece el formulario de login.
 2. Una vez dentro, el usuario abre un PDF.
 3. `pdfjs-dist` saca el texto de la página y lo muestra en el panel izquierdo.
-4. Al pulsar **Anonimizar**, ese texto se manda a los endpoints de los métodos que estén
+4. El frontend extrae el texto de todas las páginas y lo manda a `/chat/documents` para
+   indexarlo temporalmente en Chroma; al finalizar, el panel habilita las consultas sobre
+   ese PDF (ver [Chat local del PDF](#chat-local-del-pdf)).
+5. Al pulsar **Anonimizar**, el texto de la página actual se manda a los endpoints de los métodos que estén
    activos en Ajustes.
-5. El backend devuelve el texto con las etiquetas puestas, aplicando las palabras del
+6. El backend devuelve el texto con las etiquetas puestas, aplicando las palabras del
    diccionario que le correspondan **a ese usuario** más las globales.
-6. El frontend va preguntando entidad por entidad si se anonimiza o se deja.
-7. El resultado aparece en el panel derecho con las etiquetas coloreadas según el método que
+7. El frontend va preguntando entidad por entidad si se anonimiza o se deja.
+8. El resultado aparece en el panel derecho con las etiquetas coloreadas según el método que
    las detectó. Desde ahí se puede restaurar cualquiera con un clic, buscar, exportar o
    imprimir.
-8. Por el camino, cada operación deja su línea en `audit.jsonl`.
+9. Por el camino, cada operación deja su línea en `audit.jsonl`; las preguntas y el texto del
+   PDF no se guardan en esa auditoría.
 
 ---
 
@@ -435,7 +446,7 @@ Aquí están los valores que conviene poder cambiar en un sitio:
 | `STATS_PERIOD_DAYS` | 30 | Días que cubren las estadísticas |
 | `PROMETHEUS_URL` | vacío | Dirección de Prometheus; vacío desactiva el monitor |
 | `COMPOSE_PROJECT` | vacío | Proyecto de Docker Compose que se vigila |
-| `MONITORED_SERVICES` | `("api", "web")` | Servicios que salen en el monitor, en ese orden |
+| `MONITORED_SERVICES` | `("api", "web", "ollama")` | Servicios que salen en el monitor, en ese orden |
 | `PROMETHEUS_TIMEOUT` | 2 | Segundos de espera por consulta |
 | `CPU_RATE_WINDOW` | `"5s"` | Ventana sobre la que se calcula la media de CPU |
 | `MAX_WORD_LENGTH` | 200 | Longitud máxima de una palabra del diccionario |
@@ -685,6 +696,32 @@ ruta nueva debería usar `errors.py`.
 
 ---
 
+### 4.13. `server/chat.py`
+
+Implementa el backend del chat como un blueprint Flask con el prefijo `/chat`. La guardia
+global de `auth.py` exige una sesión válida antes de atender estas rutas. El módulo valida
+el texto recibido, crea y elimina índices temporales, busca contexto en ChromaDB y solicita
+la generación a Ollama.
+
+Al indexar, `_read_pages()` valida la lista de páginas, sus números y el tamaño total.
+`_split_page()` divide el texto de cada página en fragmentos de 220 palabras con un
+solapamiento de 40 palabras. `_embed()` solicita a EmbeddingGemma los vectores en lotes de
+hasta 32; cada fragmento se guarda en ChromaDB junto con su texto y número de página. La
+colección utiliza distancia coseno.
+
+Al recibir una pregunta, `_answer()` genera su vector y pide a ChromaDB como máximo los cinco
+fragmentos más cercanos. Descarta los que superan `ANON_CHAT_MAX_DISTANCE`; si ninguno cumple
+el umbral, devuelve una abstención sin llamar a Gemma. Si hay contexto, lo combina con la
+pregunta y el historial permitido y llama al modelo generativo. Las páginas citadas se obtienen
+de los metadatos de los fragmentos recuperados, no del texto generado por el modelo.
+
+Los límites de entrada, la propiedad por usuario, el vencimiento del índice a las dos horas
+y la limpieza al cerrar o sustituir el PDF acotan el uso de memoria y evitan que una cuenta
+consulte el índice de otra. ChromaDB usa `EphemeralClient`, por lo que un reinicio del backend
+elimina los índices. La auditoría registra metadatos operativos, pero no el texto del PDF ni
+la pregunta. El prompt trata el documento como contenido no confiable; es una instrucción al
+modelo, no una garantía de que toda respuesta sea correcta.
+
 ## 5. La API
 
 Todo pide sesión salvo lo marcado como público. Todas las respuestas son JSON, también los
@@ -707,6 +744,25 @@ errores, que siempre tienen la forma `{"error": "<mensaje>"}` (ver
 | POST | `/anonymize-regex` | `{text}` | Solo expresiones regulares |
 | POST | `/anonymize-dictionary` | `{text}` | Diccionario del usuario más las globales |
 
+### Chat local del PDF
+
+| Método | Ruta | Cuerpo | Qué hace |
+|---|---|---|---|
+| POST | `/chat/documents` | `{pages:[{page,text}]}` | Valida e indexa las páginas con texto y devuelve `documentId` |
+| POST | `/chat/ask` | `{documentId,question,history[]}` | Devuelve `answer` y `sources` con las páginas recuperadas |
+| DELETE | `/chat/documents/<id>` | — | Elimina el índice temporal si pertenece al usuario |
+
+El modelo `embeddinggemma-2:270m` crea vectores para documentos y preguntas, usando los
+prefijos de tarea del modelo. `gemma3:1b` redacta la respuesta. Ambos se ejecutan con Ollama
+dentro de Docker. Las citas de página se calculan a partir de los metadatos de ChromaDB.
+
+La selección de `gemma3:1b` se basó en una prueba sintética local de diez páginas: las dos
+respuestas tardaron 28,3 y 19,2 segundos, frente a 60,8 y 32,9 segundos con `gemma3:4b`;
+el pico de memoria observado en Ollama bajó de 4,76 a 2,27 GiB. La indexación no mejoró
+(43,3 frente a 39,8 segundos). Son mediciones de ese equipo y documento de prueba, no una
+garantía para otros entornos. La [guía específica del chat](./chat-local.md) describe el flujo,
+los parámetros y las limitaciones con más detalle.
+
 ### Diccionario y listas
 
 | Método | Ruta | Cuerpo | Qué hace |
@@ -728,7 +784,7 @@ errores, que siempre tienen la forma `{"error": "<mensaje>"}` (ver
 | POST | `/admin/users/<nombre>/active` | `{active}` | Activa o desactiva |
 | POST | `/admin/users/<nombre>/password` | `{password}` | Pone una contraseña nueva |
 | GET | `/admin/stats` | — | Las cifras del periodo |
-| GET | `/admin/resources` | — | CPU y memoria de `api` y `web` |
+| GET | `/admin/resources` | — | CPU y memoria de `api`, `web` y `ollama` |
 
 Y `GET /` devuelve "Backend funcionando ✅".
 
@@ -821,6 +877,11 @@ los botones de pasar página de los dos paneles y exporta `reiniciarVisor()`.
 El canvas `#lienzo-pdf` sigue oculto. El texto se muestra en un div encima, que es lo que
 permite seleccionarlo, buscar en él y hacerle clic derecho.
 
+Para el chat, al abrir un PDF también se extrae el texto de todas sus páginas y se envía a
+`/chat/documents`. El campo de consulta permanece deshabilitado hasta que la API devuelve un
+identificador de índice. Un contador de generación invalida la extracción anterior cuando se
+abre otro PDF o se reinicia el visor, evitando asociar un índice al documento equivocado.
+
 ### 6.7. `anonymize/align.js` y `anonymize/merge.js`
 
 El backend devuelve texto, no posiciones. Para pintar el resultado hay que averiguar qué
@@ -908,6 +969,7 @@ llegado.
 | Módulo | De qué se encarga |
 |---|---|
 | `modals.js` | Modal del diccionario (con las etiquetas de dueño y el candado) y modal de ajustes |
+| `chatbot.js` | Prepara el índice temporal del PDF y gestiona el chat, sus respuestas y citas |
 | `settings.js` | Las casillas de los métodos, los chips de tipos de IA y la leyenda de colores |
 | `contextMenu.js` | El menú del clic derecho: quitar anonimización y añadir al diccionario |
 | `theme.js` | Modo oscuro, que se recuerda |
@@ -919,6 +981,10 @@ De `search.js` merece la pena un apunte: al resaltar recorre los nodos de texto 
 `TreeWalker` que **rechaza** los que estén dentro de una etiqueta anonimizada. Si no lo
 hiciera, buscar "NOMBRE" rompería los spans y se perdería el `data-idx`, que es lo que permite
 restaurar la palabra después.
+
+`chatbot.js` mantiene el identificador del índice y hasta seis mensajes de conversación.
+Deshabilita el envío durante la indexación y mientras espera una respuesta; al cambiar de PDF
+invalida las operaciones antiguas y solicita borrar el índice que ya no se usa.
 
 ### 6.12. `ui/resourceMonitor.js`
 
@@ -936,6 +1002,9 @@ Consulta `/admin/resources` y pinta una fila por contenedor con dos barras, CPU 
   las barras se animen.
 - **Hueco reservado:** un `ResizeObserver` guarda la altura real del indicador en
   `--hueco-monitor`, y el CSS se la resta al visor para que nunca tape sus botones.
+
+La fila de Ollama permite ver el coste del modelo generativo, que se ejecuta en su propio
+contenedor pero comparte la memoria disponible en la máquina.
 
 ---
 
@@ -1033,7 +1102,8 @@ cualquier frase donde aparezca.
 
 ## 10. Docker y monitorización
 
-`compose.yaml` levanta cuatro servicios. La instalación paso a paso está en el
+`compose.yaml` levanta cinco servicios permanentes y una tarea de inicialización de modelos.
+La instalación paso a paso está en el
 [README](../README.md#instalación); aquí van los detalles de cómo está montado.
 
 **`api`** usa `python:3.12-slim`. Publica el 5000 en `BIND_HOST` (por defecto `127.0.0.1`).
@@ -1046,6 +1116,13 @@ modelo en cada reconstrucción.
 `index.html` y la configuración de Vite desde el proyecto. En Docker Desktop para Windows,
 Vite no siempre detecta los cambios en esos archivos: si un cambio no aparece, hay que hacer
 `docker compose restart web`.
+
+**`ollama`** ejecuta los modelos localmente y no publica puertos. Los pesos se guardan en el
+volumen `ollama_models`. `ollama-models` espera a que la API de Ollama esté sana, descarga los
+tags configurados en el `.env` y termina; la API Flask espera a que esa tarea finalice. Esto
+mantiene los pesos fuera de la imagen de la aplicación. `OLLAMA_MAX_LOADED_MODELS=1` y
+`OLLAMA_NUM_PARALLEL=1` limitan los modelos cargados y las peticiones simultáneas; al alternar
+entre embeddings y generación, el cambio de modelo puede añadir latencia.
 
 **`cadvisor`** (v0.61.0) mide los contenedores leyendo los cgroups de la máquina virtual de
 Docker. Hace falta la 0.61 o superior: las anteriores no ven los contenedores con el almacén
@@ -1091,6 +1168,10 @@ nota en pantalla.
 | `ANON_DATA_DIR` | raíz del proyecto | Dónde se guardan los datos |
 | `ANON_SECRET_KEY` | — | Clave de firma; si no está, se usa `secret.key` |
 | `ANON_SESSION_HOURS` | `8` | Duración de la sesión |
+| `ANON_OLLAMA_URL` | `http://127.0.0.1:11434` | Dirección HTTP de Ollama; Compose usa `http://ollama:11434` |
+| `ANON_CHAT_MODEL` | `gemma3:1b` | Tag del modelo generativo Ollama |
+| `ANON_EMBEDDING_MODEL` | `embeddinggemma-2:270m` | Tag de embeddings Ollama |
+| `ANON_CHAT_MAX_DISTANCE` | `0.65` | Distancia coseno máxima inicial de recuperación |
 | `ANON_ALLOWED_ORIGINS` | localhost 5173/4173/5000 | Orígenes aceptados al escribir, separados por comas |
 | `ANON_PROMETHEUS_URL` | — | Dirección de Prometheus; vacía desactiva el monitor |
 | `ANON_COMPOSE_PROJECT` | — | Proyecto de Compose que se vigila; vacío, cualquiera |
@@ -1100,8 +1181,8 @@ nota en pantalla.
 | `HUGGING_FACE_API_KEY` | — | Token opcional de Hugging Face (llega como `HF_TOKEN`) |
 | `BIND_HOST` | `127.0.0.1` | Interfaz en la que Docker publica la web y la API |
 
-`HUGGING_FACE_API_KEY`, `BIND_HOST` y `ANON_ALLOWED_ORIGINS` se leen del `.env` (ver
-`.env.example`); el resto las fija `compose.yaml`.
+`HUGGING_FACE_API_KEY`, `BIND_HOST`, `ANON_ALLOWED_ORIGINS` y las tres variables de modelos
+del chat se leen del `.env` (ver `.env.example`); el resto las fija `compose.yaml`.
 
 ---
 
@@ -1112,7 +1193,7 @@ python -m pytest    # backend
 npm test            # alineación del frontend (node:test, sin dependencias)
 ```
 
-84 tests de Python en `tests/test_backend.py`. Por áreas:
+91 tests de Python: 84 en `tests/test_backend.py` y 7 en `tests/test_chat.py`. Por áreas:
 
 | Área | Qué comprueba |
 |---|---|
@@ -1127,6 +1208,7 @@ npm test            # alineación del frontend (node:test, sin dependencias)
 | Panel | 403 para quien no es admin, alta y gestión, no quitarse permisos, que siempre quede un admin |
 | Estadísticas | El resumen y que las altas nuevas respeten el periodo |
 | Monitor | Porcentajes con y sin límites, contenedor parado, CPU aún sin datos, los tres motivos de "sin datos", los filtros de cada consulta y la ruta (401, 403 sin consultar a Prometheus, 200) |
+| Chat | Autenticación, validación de páginas e historial, aislamiento por usuario, auditoría sin texto, abstención y citas |
 | Errores | Que los errores son JSON y no se cachean, que un error interno no enseña detalles, los campos extra de `ApiError` y los 400 por cuerpo o `tipos` inválidos |
 | Diccionario | Que solo censura palabras completas |
 
@@ -1160,6 +1242,7 @@ permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 | `escapeHtml()` en el resultado y al imprimir | `anonymize/merge.js`, `export.js` | XSS a través del contenido del propio PDF |
 | Escritura atómica | `storage.atomic_write_json` | Quedarse con un `users.json` partido por la mitad |
 | Auditoría sin datos personales | `audit.log_event` | Que el registro acabe siendo la fuga que querías evitar |
+| Índice temporal por usuario | `chat._get_document`, `chat._expire_documents` | Evitar accesos cruzados y limitar la conservación del índice; la purga TTL es perezosa |
 | Depurador apagado | `backend.py` | Ejecución de código desde la página de error de Werkzeug |
 | Errores genéricos al cliente | `errors.register_error_handlers` | Enseñar rutas, versiones y trazas a quien provoque un fallo |
 | cAdvisor y Prometheus sin puertos | `compose.yaml` | Que cualquiera de la red lea las métricas de herramientas sin login |
@@ -1197,6 +1280,15 @@ permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 ---
 
 ## 15. Limitaciones pendientes
+
+### El chat necesita texto extraíble y puede equivocarse
+
+El visor no incluye OCR: un PDF escaneado sin capa de texto no se puede indexar. Las respuestas
+se generan con los fragmentos recuperados y pueden ser incorrectas o incompletas; hay que
+comprobar las páginas citadas. La recuperación usa un umbral de distancia inicial configurable
+(`ANON_CHAT_MAX_DISTANCE`) que aún debe calibrarse con documentos reales. El consumo combinado
+de Ollama y los modelos de anonimización tampoco se ha medido todavía; 8 GB de RAM pueden ser
+insuficientes.
 
 ### La firma se sigue viendo en el panel izquierdo
 
