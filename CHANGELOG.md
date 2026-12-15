@@ -6,9 +6,29 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 sigue [Versionado Semántico](https://semver.org/lang/es/): el primer número cambia cuando hay
 cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con correcciones.
 
-## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...HEAD)
+## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.3.0...HEAD)
 
 Nada todavía.
+
+## [4.3.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...v4.3.0) - 2026-12-15
+
+### Añadido
+
+- Chat local de solo lectura para consultar el PDF abierto. Las respuestas incluyen las
+  páginas de los fragmentos recuperados.
+- Indexación temporal del texto del PDF con ChromaDB y generación local mediante Ollama.
+- Monitorización de CPU y memoria del contenedor Ollama para administradores.
+
+### Cambiado
+
+- Gemma 3 1B pasa a ser el modelo generativo predeterminado para reducir el consumo de memoria
+  y la latencia frente a Gemma 3 4B en equipos con recursos limitados.
+
+### Seguridad
+
+- El índice del PDF se mantiene en memoria, se aísla por usuario y se elimina al cerrar el
+  documento o la sesión; la auditoría no registra el texto del PDF ni el contenido de las
+  preguntas.
 
 ## [4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...v4.2.1) - 2026-12-03
 
