@@ -14,7 +14,8 @@ export const state = {
   palabrasExcluidas:   new Set(),
   // Usuario de la sesión iniciada: { username, role }.
   usuario:             null,
-  // Índice temporal del documento actual en el backend y últimos turnos del chat.
+  // ID del índice temporal actual: si es null, la interfaz mantiene deshabilitado el envío.
+  // El historial corto se manda a la API para conservar referencias entre turnos.
   chatDocumentId:      null,
   chatHistory:         [],
 }

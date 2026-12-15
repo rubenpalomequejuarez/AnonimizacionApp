@@ -9,6 +9,7 @@ const mensajesChat = document.getElementById('chat-mensajes')
 const formularioChat = document.getElementById('formulario-chat')
 const entradaChat = document.getElementById('entrada-chat')
 const botonEnviar = document.getElementById('enviar-chat')
+// Invalida respuestas de indexaciones antiguas cuando se cambia de PDF o se limpia el visor.
 let indexGeneration = 0
 
 function actualizarDisponibilidad(disponible) {
@@ -23,6 +24,7 @@ function mostrarMensaje(role, content, sources = []) {
   const etiqueta = document.createElement('strong')
   etiqueta.textContent = role === 'user' ? 'Tú' : 'Asistente'
   const texto = document.createElement('p')
+  // textContent muestra texto literal y evita interpretar el documento o la respuesta como HTML.
   texto.textContent = content
   article.append(etiqueta, texto)
 
@@ -52,6 +54,7 @@ async function eliminarIndice(documentId) {
       null,
       { method: 'DELETE', silent401: true }
     )
+    // 401 al cerrar sesión y 404 si ya expiró son esperables: no requieren otro aviso.
     if (!ok && status !== 401 && status !== 404) {
       const message = (data && typeof data.error === 'string' && data.error) ||
         `No se pudo borrar el índice temporal (error ${status})`
@@ -83,6 +86,7 @@ export async function indexarDocumentoChat(pages) {
       throw new ApiError('El servidor devolvió un identificador de documento inválido.', 200, data)
     }
     if (generation !== indexGeneration) {
+      // Si el usuario cambió de PDF durante la espera, elimina el índice que ya no usará.
       await eliminarIndice(data.documentId)
       return
     }
@@ -109,6 +113,7 @@ export function mostrarErrorChat(message) {
 }
 
 export async function limpiarDocumentoChat() {
+  // Cambiar la generación hace que cualquier respuesta pendiente quede obsoleta.
   indexGeneration++
   const documentId = state.chatDocumentId
   state.chatDocumentId = null
@@ -155,6 +160,7 @@ formularioChat.addEventListener('submit', async event => {
   if (!state.chatDocumentId || !question || botonEnviar.disabled) return
 
   const documentId = state.chatDocumentId
+  // El backend admite como máximo seis mensajes previos para limitar el contexto.
   const history = state.chatHistory.slice(-6)
   mostrarMensaje('user', question)
   entradaChat.value = ''
@@ -170,6 +176,7 @@ formularioChat.addEventListener('submit', async event => {
       question,
       history,
     })
+    // No mostrar una respuesta del PDF anterior si el usuario cambió de documento mientras esperaba.
     if (state.chatDocumentId !== documentId) return
     if (!ok) {
       const message = (data && typeof data.error === 'string' && data.error) ||
@@ -194,6 +201,7 @@ formularioChat.addEventListener('submit', async event => {
     estadoChat.classList.add('chat-estado-error')
     console.error(error)
   } finally {
+    // Solo se vuelve a habilitar el campo si sigue habiendo un PDF indexado.
     const ready = Boolean(state.chatDocumentId)
     entradaChat.disabled = !ready
     botonEnviar.disabled = !ready

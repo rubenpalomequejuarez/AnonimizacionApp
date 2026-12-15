@@ -13,6 +13,7 @@ import './ui/contextMenu.js'
 import './ui/modals.js'
 import './ui/settings.js'
 import './ui/admin.js'
+// Registra eventos y estado de la interfaz del chat al iniciar la aplicación.
 import './ui/chatbot.js'
 
 import { iniciarSesion } from './auth.js'

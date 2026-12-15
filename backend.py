@@ -23,6 +23,7 @@ app = Flask(__name__, static_folder=None)
 init_auth(app)
 
 app.register_blueprint(anonymize_bp)
+# Registra las rutas autenticadas para indexar el PDF, consultarlo y borrar su índice temporal.
 app.register_blueprint(chat_bp)
 app.register_blueprint(lists_bp)
 app.register_blueprint(admin_bp)

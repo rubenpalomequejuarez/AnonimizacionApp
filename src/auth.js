@@ -54,6 +54,7 @@ function limpiarDatosLocales() {
   })
   const modalChat = document.getElementById('modal-chat')
   if (modalChat) {
+    // Restaura el estado cerrado sin dejar un display inline que pueda ocultarlo al reabrirlo.
     modalChat.hidden = true
     modalChat.style.removeProperty('display')
   }
@@ -149,6 +150,7 @@ formulario.addEventListener('submit', async (e) => {
 
 // Solicita cerrar la sesión en el servidor y limpia siempre el estado del cliente.
 document.getElementById('boton-salir').addEventListener('click', async () => {
+  // El índice contiene texto del PDF y debe eliminarse antes de abandonar la sesión.
   await limpiarDocumentoChat()
   try {
     await fetchApiStatus('/logout', {}, { silent401: true })

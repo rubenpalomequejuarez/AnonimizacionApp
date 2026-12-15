@@ -8,6 +8,7 @@ import { updateText } from './anonymize/run.js'
 import { indexarDocumentoChat, limpiarDocumentoChat, mostrarErrorChat } from './ui/chatbot.js'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker
+// Identifica la carga vigente para descartar resultados tardíos si se abre otro PDF o se reinicia.
 let pdfLoadGeneration = 0
 
 // ===========================================
@@ -40,6 +41,7 @@ document.getElementById('entrada-archivo').addEventListener('change', async (e) 
   if (!file) return
 
   const generation = ++pdfLoadGeneration
+  // El índice anterior no debe quedar asociado al nuevo PDF.
   await limpiarDocumentoChat()
   if (generation !== pdfLoadGeneration) return
   state.palabrasExcluidas = new Set()
@@ -52,6 +54,7 @@ document.getElementById('entrada-archivo').addEventListener('change', async (e) 
   await renderPage(state.pageNum)
   updateText()
   try {
+    // El visor renderiza una página cada vez; el chat necesita extraer todas para citarlas.
     const pages = []
     for (let pageNum = 1; pageNum <= state.totalPages; pageNum++) {
       if (generation !== pdfLoadGeneration) return
@@ -96,6 +99,7 @@ document.getElementById('boton-siguiente-derecho').onclick = () => {
 // Limpia el visor, los campos de búsqueda y el estado asociado al documento abierto.
 export function reiniciarVisor() {
   pdfLoadGeneration++
+  // Invalida también cualquier extracción pendiente y libera el índice en memoria.
   void limpiarDocumentoChat()
   output.innerHTML = ''
   document.getElementById('entrada-archivo').value = ''

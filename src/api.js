@@ -38,9 +38,9 @@ export function describirError(err) {
   return 'Error inesperado'
 }
 
-// Devuelve { ok, status, data }. Un 401 avisa al manejador de sesión y lanza SesionCaducada
-// (salvo con silent401, que usa el propio login para mostrar "contraseña incorrecta").
-// Un fallo de red lanza ErrorConexion. Los demás códigos se devuelven sin lanzar.
+// Devuelve { ok, status, data }. `method` permite peticiones como DELETE; si se omite,
+// con body usa POST y sin body GET. Un 401 avisa al manejador salvo con silent401.
+// Un fallo de red lanza ErrorConexion; los demás códigos se devuelven para que el llamador los gestione.
 export async function fetchApiStatus(endpoint, body = null, { silent401 = false, method = null } = {}) {
   // Por defecto, con body realiza POST y sin body realiza GET.
   const options = { method: method || (body ? 'POST' : 'GET') }

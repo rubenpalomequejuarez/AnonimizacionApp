@@ -14,9 +14,12 @@ from .errors import ApiError, PeticionInvalida, json_body
 
 chat_bp = Blueprint("chat", __name__, url_prefix="/chat")
 
+# Ollama y los modelos se pueden cambiar desde el entorno sin editar el código.
 OLLAMA_URL = os.environ.get("ANON_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 CHAT_MODEL = os.environ.get("ANON_CHAT_MODEL", "gemma3:1b")
 EMBEDDING_MODEL = os.environ.get("ANON_EMBEDDING_MODEL", "embeddinggemma-2:270m")
+
+# Límites de entrada para acotar memoria, tiempo de inferencia y tamaño del historial.
 MAX_DOCUMENT_CHARS = 500_000
 MAX_DOCUMENT_PAGES = 500
 MAX_REQUEST_BYTES = 2_500_000
@@ -24,16 +27,20 @@ MAX_QUESTION_CHARS = 2_000
 MAX_HISTORY_MESSAGES = 6
 MAX_HISTORY_MESSAGE_CHARS = 2_000
 MAX_DISTANCE = float(os.environ.get("ANON_CHAT_MAX_DISTANCE", "0.65"))
+# La caducidad se comprueba en la siguiente petición de chat, no mediante un temporizador.
 DOCUMENT_TTL_SECONDS = 2 * 60 * 60
+# Los lotes reducen llamadas a Ollama; los fragmentos se solapan para conservar contexto.
 EMBEDDING_BATCH_SIZE = 32
 CHUNK_WORDS = 220
 CHUNK_OVERLAP_WORDS = 40
 
+# Chroma vive en memoria; los bloqueos protegen su cliente y el registro de documentos compartidos.
 _client = None
 _client_lock = threading.Lock()
 _documents = {}
 _documents_lock = threading.RLock()
 
+# Instrucciones comunes de respuesta; el texto recuperado se considera contenido no confiable.
 _SYSTEM_PROMPT = (
     "Eres un asistente de lectura de documentos. Responde en español, de forma clara y "
     "breve, usando solo la información de los fragmentos proporcionados. Si no contienen "
@@ -44,6 +51,7 @@ _SYSTEM_PROMPT = (
 
 
 def _get_client():
+    """Crea una sola instancia de Chroma volátil para este proceso del backend."""
     global _client
     with _client_lock:
         if _client is None:
@@ -54,6 +62,7 @@ def _get_client():
 
 
 def _ollama_request(endpoint, payload):
+    """Envía JSON a Ollama y convierte fallos de red/modelo en errores de API legibles."""
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"{OLLAMA_URL}{endpoint}",
@@ -82,6 +91,7 @@ def _ollama_request(endpoint, payload):
 
 
 def _embed(texts, query=False):
+    """Convierte fragmentos o preguntas en vectores usando el prefijo apropiado del modelo."""
     if query:
         inputs = [f"task: question answering | query: {text}" for text in texts]
     else:
@@ -102,6 +112,7 @@ def _embed(texts, query=False):
 
 
 def _split_page(text):
+    """Divide una página en fragmentos de tamaño acotado, manteniendo un solapamiento."""
     words = text.split()
     if not words:
         return []
@@ -117,6 +128,7 @@ def _split_page(text):
 
 
 def _expire_documents(now=None):
+    """Retira de Chroma los índices cuyo tiempo de inactividad superó el TTL."""
     now = time.monotonic() if now is None else now
     expired = []
     with _documents_lock:
@@ -130,6 +142,7 @@ def _expire_documents(now=None):
 
 
 def _store_document(owner, pages):
+    """Crea el índice del PDF y conserva propietario y número de página por fragmento."""
     _expire_documents()
     chunks = []
     for page in pages:
@@ -173,6 +186,7 @@ def _store_document(owner, pages):
 
 
 def _get_document(owner, document_id):
+    """Comprueba propiedad y vigencia, y renueva la actividad del índice solicitado."""
     _expire_documents()
     with _documents_lock:
         entry = _documents.get(document_id)
@@ -184,8 +198,10 @@ def _get_document(owner, document_id):
 
 
 def _answer(owner, document_id, question, history):
+    """Recupera contexto cercano y pide al modelo una respuesta con páginas verificables."""
     entry, collection = _get_document(owner, document_id)
     question_embedding = _embed([question], query=True)[0]
+    # Se limita la búsqueda a cinco fragmentos y luego se aplica el umbral de distancia.
     result = collection.query(
         query_embeddings=[question_embedding],
         n_results=min(5, entry["chunk_count"]),
@@ -205,6 +221,7 @@ def _answer(owner, document_id, question, history):
             "sources": [],
         }
 
+    # Se incluyen las páginas en el propio contexto; las fuentes devueltas salen de estos metadatos.
     context = "\n\n".join(
         f"[Página {metadata['page']}]\n{text}" for text, metadata in relevant
     )
@@ -216,6 +233,7 @@ def _answer(owner, document_id, question, history):
         "messages": messages,
         "stream": False,
         "keep_alive": "5m",
+        # Salidas poco variables, un máximo de respuesta y una ventana de contexto acotada.
         "options": {"temperature": 0.2, "num_predict": 500, "num_ctx": 4096},
     })
     message = result.get("message")
@@ -228,6 +246,7 @@ def _answer(owner, document_id, question, history):
 
 
 def _delete_document(owner, document_id):
+    """Elimina el índice solo si pertenece al usuario que solicita borrarlo."""
     with _documents_lock:
         entry = _documents.get(document_id)
         if not entry:
@@ -240,6 +259,7 @@ def _delete_document(owner, document_id):
 
 
 def _read_pages(data):
+    """Valida y normaliza páginas antes de crear embeddings o reservar memoria."""
     pages = data.get("pages")
     if not isinstance(pages, list) or not pages or len(pages) > MAX_DOCUMENT_PAGES:
         raise PeticionInvalida("El PDF debe contener texto en un número válido de páginas.")
@@ -265,6 +285,7 @@ def _read_pages(data):
 
 
 def _read_history(value):
+    """Acepta solo turnos de usuario/asistente con longitud y cantidad limitadas."""
     if not isinstance(value, list) or len(value) > MAX_HISTORY_MESSAGES:
         raise PeticionInvalida("El historial de conversación no es válido.")
     history = []
@@ -280,6 +301,7 @@ def _read_history(value):
 
 @chat_bp.route("/documents", methods=["POST"])
 def index_document():
+    """Valida el PDF recibido, crea su índice y devuelve el identificador temporal."""
     if request.content_length and request.content_length > MAX_REQUEST_BYTES:
         raise ApiError("El texto del documento supera el límite de tamaño.", 413)
     data = json_body(request)
@@ -297,6 +319,7 @@ def index_document():
 
 @chat_bp.route("/ask", methods=["POST"])
 def ask_document():
+    """Valida pregunta e historial, consulta el índice y audita sin guardar su texto."""
     data = json_body(request)
     document_id = data.get("documentId")
     question = data.get("question")
@@ -320,5 +343,6 @@ def ask_document():
 
 @chat_bp.route("/documents/<document_id>", methods=["DELETE"])
 def delete_document(document_id):
+    """Elimina el índice temporal asociado al documento, si pertenece al usuario."""
     deleted = _delete_document(g.user["username"], document_id)
     return jsonify({"ok": True, "deleted": deleted})

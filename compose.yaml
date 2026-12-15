@@ -1,4 +1,5 @@
 services:
+  # Ollama sirve los modelos solo dentro de la red Docker; no se publica al host.
   ollama:
     image: ollama/ollama@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
     environment:
@@ -20,6 +21,7 @@ services:
       ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-gemma3:1b}
       ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-embeddinggemma-2:270m}
     entrypoint: ["/bin/sh", "-c"]
+    # Descarga el embedder y el generativo configurados al volumen persistente compartido.
     command:
       - ollama pull "$${ANON_EMBEDDING_MODEL}" && ollama pull "$${ANON_CHAT_MODEL}"
     depends_on:
@@ -52,6 +54,7 @@ services:
       - huggingface_cache:/root/.cache/huggingface
     depends_on:
       ollama-models:
+        # La API no queda lista hasta que Ollama confirme las descargas de modelos.
         condition: service_completed_successfully
     healthcheck:
       test:

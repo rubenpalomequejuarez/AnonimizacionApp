@@ -1,3 +1,5 @@
+"""Pruebas del chat local: validación, aislamiento, recuperación y caducidad del índice."""
+
 import time
 
 
