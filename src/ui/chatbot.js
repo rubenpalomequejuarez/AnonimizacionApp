@@ -17,8 +17,19 @@ const estado = document.getElementById('estado-chat')
 
 // El backend solo usa los últimos mensajes (RAG_HISTORY_MESSAGES); se envían algunos más de margen.
 const MAX_HISTORIAL = 6
+const bienvenida = mensajes?.firstElementChild
 
 let history = []
+
+// Al cerrar sesión: cierra el chat y borra la conversación, para que el siguiente
+// usuario de este navegador no la vea ni se envíe como historial.
+export function limpiarChat() {
+  history = []
+  if (!modal) return
+  modal.hidden = true
+  mensajes.replaceChildren(...(bienvenida ? [bienvenida] : []))
+  entrada.value = ''
+}
 
 function abrir() {
   modal.hidden = false

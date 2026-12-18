@@ -2,6 +2,7 @@ import { state } from './state.js'
 import { fetchApiStatus, setUnauthorizedHandler } from './api.js'
 import { reiniciarVisor } from './pdf.js'
 import { actualizarVisibilidadAdmin, limpiarAdmin } from './ui/admin.js'
+import { limpiarChat } from './ui/chatbot.js'
 
 // ===========================================
 // LOGIN Y SESIÓN
@@ -18,7 +19,8 @@ const cajaError  = document.getElementById('login-error')
 const botonEnvio = document.getElementById('login-enviar')
 const chipUser   = document.getElementById('usuario-actual')
 
-const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin', 'modal-chat']
+// Se abren con style.display. El chat no está aquí: se abre con el atributo hidden y lo cierra limpiarChat().
+const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin']
 
 function mostrarClave(visible) {
   campoClave.type = visible ? 'text' : 'password'
@@ -49,13 +51,11 @@ function limpiarDatosLocales() {
   reiniciarVisor()
   MODALES.forEach(id => {
     const modal = document.getElementById(id)
-    if (modal) {
-      modal.style.display = 'none'
-      modal.hidden = true
-    }
+    if (modal) modal.style.display = 'none'
   })
   document.getElementById('lista-diccionario').innerHTML = ''
   limpiarAdmin()
+  limpiarChat()
   state.usuario = null
 }
 
