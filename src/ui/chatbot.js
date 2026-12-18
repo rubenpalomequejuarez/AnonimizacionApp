@@ -61,13 +61,6 @@ async function cargarEstado() {
   }
 }
 
-// Muestra el apartado de cada fragmento usado (sin repetir), p. ej. "Preguntas frecuentes › Guardar".
-function mostrarFuentes(sources) {
-  if (!sources?.length) return
-  const titulos = [...new Set(sources.map(source => source.titulo))]
-  agregarMensaje(`Fuentes: ${titulos.join(' · ')}`, 'fuentes')
-}
-
 async function enviarPregunta(event) {
   event.preventDefault()
   const pregunta = entrada.value.trim()
@@ -86,7 +79,6 @@ async function enviarPregunta(event) {
     esperando.remove()
     agregarMensaje(data.answer, 'asistente')
     history.push({ role: 'user', content: pregunta }, { role: 'assistant', content: data.answer })
-    mostrarFuentes(data.sources)
   } catch (error) {
     esperando.remove()
     agregarMensaje(error.message || 'No se pudo consultar el asistente.', 'error')

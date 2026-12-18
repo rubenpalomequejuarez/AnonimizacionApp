@@ -184,6 +184,14 @@ def test_envia_al_modelo_solo_los_trozos_elegidos(env, rag):
     assert "Texto de Imprimir." not in mensaje
 
 
+def test_al_modelo_no_le_llega_el_nombre_del_documento(env, rag):
+    _escribir_indice(env, [("Preguntas frecuentes › Guardar › ¿Cómo guardo?", [1, 0, 0])])
+    rag.responder("¿Cómo guardo?")
+    mensaje = rag.llamadas[-1][1]["messages"][-1]["content"]
+    titulo_enviado = mensaje.split("\n")[1]   # línea siguiente a "Documentación:"
+    assert titulo_enviado == "[1] ¿Cómo guardo?"     # solo el último título
+
+
 def test_sin_trozos_relevantes_no_llama_al_modelo(env, rag):
     _escribir_indice(env, [("Imprimir", [0, 1, 0])])
     resultado = rag.responder("¿Qué tiempo hace?")
@@ -236,13 +244,12 @@ def test_sin_indice_responde_503(env):
     assert "indexada" in r.get_json()["error"]
 
 
-def test_respuesta_y_fuentes(env, rag):
+def test_respuesta_sin_fuentes(env, rag):
     _escribir_indice(env, [("Guardar", [1, 0, 0]), ("Imprimir", [0, 1, 0])])
     r = env.login("ana").post("/chat/message", json={"question": "¿Cómo guardo?", "history": []})
     assert r.status_code == 200
     data = r.get_json()
-    assert data["answer"] == "Pulsa Guardar."
-    assert [s["titulo"] for s in data["sources"]] == ["Guardar"]
+    assert data == {"answer": "Pulsa Guardar."}        # las fuentes no llegan al navegador
 
 
 def test_auditoria_sin_texto_de_la_pregunta(env, rag):

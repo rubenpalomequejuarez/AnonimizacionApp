@@ -1,10 +1,11 @@
 """API del chat de ayuda (ver server/rag.py).
 
 GET  /chat/status   → si la guía está indexada y con cuántos trozos
-POST /chat/message  → {"question": str, "history": [...]} → {"answer", "sources"}
+POST /chat/message  → {"question": str, "history": [...]} → {"answer": str}
 
 El índice no se gestiona desde la web: se crea con python -m server.rag_index.
-En la auditoría solo se registran longitudes y números, nunca el texto.
+En la auditoría solo se registran longitudes y números, nunca el texto. Qué fragmentos
+se han usado no se envía al navegador: al usuario no le aporta nada.
 """
 from flask import Blueprint, g, jsonify, request
 
@@ -42,4 +43,4 @@ def message():
     audit.log_event("chat_question", user=g.user["username"], question_length=len(question))
     result = rag.responder(question, history)
     audit.log_event("chat_answer", user=g.user["username"], source_count=len(result["fuentes"]))
-    return jsonify({"answer": result["respuesta"], "sources": result["fuentes"]})
+    return jsonify({"answer": result["respuesta"]})

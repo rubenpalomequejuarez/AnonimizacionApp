@@ -241,7 +241,7 @@ Es este asistente: responde preguntas sobre cómo usar la aplicación a partir d
 
 ### ¿Puedo fiarme de las respuestas de la Guía IA?
 
-Las respuestas se basan en la documentación, pero el asistente puede equivocarse o resumir mal. Debajo de cada respuesta aparecen las fuentes consultadas; si algo no encaja con lo que ves en pantalla, consulta la guía de usuario o a un administrador.
+Las respuestas se basan en la guía de usuario, pero el asistente puede equivocarse o resumir mal. Si algún paso no encaja con lo que ves en pantalla, consulta la guía de usuario o pregunta a un administrador.
 
 ### ¿La Guía IA puede anonimizar o revisar mis documentos?
 

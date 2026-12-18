@@ -96,7 +96,6 @@
 
 .mensaje-asistente,
 .mensaje-espera,
-.mensaje-fuentes,
 .mensaje-error {
   align-self: flex-start;
   background: var(--fondo);
@@ -104,7 +103,6 @@
   border-bottom-left-radius: 3px;
 }
 
-.mensaje-fuentes { color: var(--gris-texto); font-size: 12px; }
 .mensaje-error { color: #a12a2a; }
 
 .form-chat {
