@@ -199,6 +199,9 @@ Con Docker, antepón `docker compose exec api`. Los cambios se aplican sin reini
 | `ANON_EMBEDDING_MODEL` | `text-embedding-embeddinggemma-300m` | Modelo de embeddings, para indexar y buscar |
 | `ANON_CHAT_MODEL` | `llama-3.2-1b-instruct` | Modelo que redacta las respuestas del chat |
 | `ANON_LMSTUDIO_TIMEOUT` | `120` | Segundos máximos de espera a LM Studio |
+| `ANON_RAG_TOP_K` | `3` | Trozos de documentación que recibe el modelo |
+| `ANON_RAG_MIN_SIMILITUD` | `0.35` | Similitud mínima para usar un trozo; por debajo, no se llama al modelo |
+| `ANON_RAG_MODO` | `rag` | `completo` envía toda la documentación (solo para comparar) |
 | `FLASK_DEBUG` | `0` | Con `1` activa el depurador. Nunca en producción |
 
 Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY` y `ANON_ALLOWED_ORIGINS` van en el `.env`;

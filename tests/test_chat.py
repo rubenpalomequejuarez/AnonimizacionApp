@@ -3,6 +3,7 @@
 LM Studio no se usa en los tests: se sustituyen las llamadas de embeddings y de chat.
 """
 import importlib
+import json
 
 import pytest
 
@@ -78,3 +79,67 @@ def test_rechaza_rutas_inexistentes(env, tmp_path):
     rag_index = importlib.import_module("server.rag_index")
     with pytest.raises(SystemExit):
         rag_index.localizar_documentos([str(tmp_path / "no-existe")])
+
+
+# ============================================================
+# RECUPERACIÓN
+# ============================================================
+
+def _escribir_indice(env, trozos, modelo=None):
+    """Crea rag_index.json en la carpeta temporal con vectores de 3 dimensiones."""
+    indice = {
+        "version": 2,
+        "documentos": ["preguntas-frecuentes.md"],
+        "sha256": "x",
+        "modelo_embedding": modelo or env.config.RAG_EMBEDDING_MODEL,
+        "dimensiones": 3,
+        "creado": "2026-12-18T00:00:00+00:00",
+        "trozos": [
+            {"documento": "preguntas-frecuentes.md", "titulo": titulo, "texto": f"Texto de {titulo}.", "vector": vector}
+            for titulo, vector in trozos
+        ],
+    }
+    (env.data / "rag_index.json").write_text(json.dumps(indice), encoding="utf-8")
+
+
+@pytest.fixture
+def rag(env, monkeypatch):
+    """server.rag con LM Studio simulado: la pregunta vale [1, 0, 0] y el chat responde fijo."""
+    modulo = importlib.import_module("server.rag")
+    llamadas = []
+
+    def falso_vectorizar(textos):
+        return [[1.0, 0.0, 0.0] for _ in textos]
+
+    def falsa_peticion(endpoint, carga):
+        llamadas.append((endpoint, carga))
+        return {"choices": [{"message": {"content": "Pulsa Guardar."}}]}
+
+    monkeypatch.setattr(modulo, "_vectorizar", falso_vectorizar)
+    monkeypatch.setattr(modulo, "_peticion", falsa_peticion)
+    modulo.llamadas = llamadas
+    return modulo
+
+
+def test_selecciona_por_similitud_y_umbral(env, rag):
+    _escribir_indice(env, [
+        ("Imprimir", [0, 1, 0]),            # similitud 0: por debajo del umbral
+        ("Guardar", [1, 0, 0]),             # similitud 1
+        ("Exportar", [0.9, 0.3, 0]),        # similitud ~0,95
+    ])
+    trozos, fuentes = rag._seleccionar("¿Cómo guardo?")
+    assert [t["titulo"] for t in trozos] == ["Guardar", "Exportar"]
+    assert fuentes[0]["similitud"] == 1.0
+
+
+def test_top_k_limita_los_trozos(env, rag, monkeypatch):
+    monkeypatch.setattr(rag, "RAG_TOP_K", 1)
+    _escribir_indice(env, [("Guardar", [1, 0, 0]), ("Exportar", [0.9, 0.3, 0])])
+    trozos, _ = rag._seleccionar("¿Cómo guardo?")
+    assert [t["titulo"] for t in trozos] == ["Guardar"]
+
+
+def test_indice_de_otro_modelo(env, rag):
+    _escribir_indice(env, [("Guardar", [1, 0, 0])], modelo="otro-modelo")
+    with pytest.raises(rag.ErrorChat):
+        rag.similitudes("¿Cómo guardo?")

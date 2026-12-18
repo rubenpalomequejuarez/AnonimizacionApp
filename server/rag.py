@@ -2,6 +2,10 @@
 
 Funcionamiento (RAG sin base de datos vectorial):
   1. server/rag_index.py trocea los documentos y guarda sus vectores en RAG_INDEX_FILE.
+  2. Para cada pregunta se calcula su vector con el mismo modelo de embeddings y se
+     compara con todos los trozos (similitud coseno). Con unas decenas de trozos,
+     comparar con todos tarda menos de un milisegundo: no hace falta un índice
+     aproximado ni una base de datos.
 
 Los dos modelos se ejecutan en LM Studio, en esta máquina (ver url_local en config.py).
 """
@@ -15,7 +19,10 @@ from .config import (
     RAG_EMBEDDING_MODEL,
     RAG_INDEX_FILE,
     RAG_LMSTUDIO_URL,
+    RAG_MIN_SIMILARITY,
+    RAG_MODE,
     RAG_TIMEOUT,
+    RAG_TOP_K,
 )
 from .errors import ApiError
 
@@ -118,3 +125,56 @@ def leer_indice():
             trozo["norma"] = math.sqrt(sum(x * x for x in trozo["vector"]))
         _cache.update(clave=clave, indice=indice)
     return _cache["indice"]
+
+
+# ============================================================
+# RECUPERACIÓN
+# ============================================================
+
+def _indice_utilizable():
+    indice = leer_indice()
+    if not indice or not indice.get("trozos"):
+        raise ErrorChat("La guía de ayuda todavía no está indexada. Avisa a un administrador.")
+    if indice.get("modelo_embedding") != RAG_EMBEDDING_MODEL:
+        # Vectores de modelos distintos no son comparables: hay que reindexar.
+        raise ErrorChat(
+            "El índice de la guía se creó con otro modelo de embeddings. "
+            "Hay que volver a indexarlo."
+        )
+    return indice
+
+
+def _coseno(a, norma_a, b, norma_b):
+    if not norma_a or not norma_b:
+        return 0.0
+    return sum(x * y for x, y in zip(a, b)) / (norma_a * norma_b)
+
+
+def similitudes(pregunta):
+    """[(similitud, trozo)] de mayor a menor, e índice usado. Búsqueda exacta."""
+    indice = _indice_utilizable()
+    vector = _vectorizar([_texto_pregunta(pregunta)])[0]
+    norma = math.sqrt(sum(x * x for x in vector))
+    if len(vector) != indice.get("dimensiones"):
+        raise ErrorChat("El índice de la guía no coincide con el modelo actual. Hay que reindexarlo.")
+    puntuados = [(_coseno(vector, norma, t["vector"], t["norma"]), t) for t in indice["trozos"]]
+    puntuados.sort(key=lambda par: par[0], reverse=True)
+    return puntuados, indice
+
+
+def _fuente(trozo, similitud=None):
+    fuente = {"titulo": trozo["titulo"], "documento": trozo.get("documento")}
+    if similitud is not None:
+        fuente["similitud"] = round(similitud, 3)
+    return fuente
+
+
+def _seleccionar(pregunta):
+    """Trozos que se envían al modelo y las fuentes que se muestran al usuario."""
+    if RAG_MODE == "completo":
+        indice = _indice_utilizable()
+        trozos = indice["trozos"]
+        return trozos, [_fuente(t) for t in trozos]
+    puntuados, _ = similitudes(pregunta)
+    elegidos = [(s, t) for s, t in puntuados[:RAG_TOP_K] if s >= RAG_MIN_SIMILARITY]
+    return [t for _, t in elegidos], [_fuente(t, s) for s, t in elegidos]

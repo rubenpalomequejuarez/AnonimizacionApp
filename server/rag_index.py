@@ -6,6 +6,7 @@ solo lee ese archivo.
 
     python -m server.rag_index trozos  RUTA...              # muestra los trozos (no usa LM Studio)
     python -m server.rag_index indexar RUTA... [--forzar]   # vectoriza y guarda el índice
+    python -m server.rag_index buscar  "pregunta"           # similitudes, para calibrar el umbral
 
 Cada RUTA es un archivo .md o una carpeta (se toman todos sus .md). Por ejemplo:
 
@@ -239,6 +240,8 @@ def _main(argv=None):
     p = sub.add_parser("indexar", help="vectoriza los documentos y guarda el índice")
     p.add_argument("rutas", nargs="+", metavar="RUTA")
     p.add_argument("--forzar", action="store_true", help="reindexa aunque nada haya cambiado")
+    p = sub.add_parser("buscar", help="muestra la similitud de cada trozo con una pregunta")
+    p.add_argument("pregunta")
     args = parser.parse_args(argv)
 
     if args.orden == "trozos":
@@ -249,7 +252,7 @@ def _main(argv=None):
         return
 
     from . import rag
-    from .config import RAG_INDEX_FILE
+    from .config import RAG_INDEX_FILE, RAG_MIN_SIMILARITY
 
     try:
         if args.orden == "indexar":
@@ -258,6 +261,12 @@ def _main(argv=None):
             print(f"{estado}: {len(indice['trozos'])} trozos de {', '.join(indice['documentos'])} "
                   f"({indice['modelo_embedding']}, {indice['dimensiones']} dimensiones)")
             print(f"Archivo: {RAG_INDEX_FILE}")
+        else:
+            similitudes, _ = rag.similitudes(args.pregunta)
+            for similitud, trozo in similitudes:
+                marca = "✔" if similitud >= RAG_MIN_SIMILARITY else " "
+                print(f"{marca} {similitud:.3f}  {trozo['titulo']}")
+            print(f"\nUmbral actual (ANON_RAG_MIN_SIMILITUD): {RAG_MIN_SIMILARITY}")
     except rag.ApiError as exc:
         raise SystemExit(exc.message)
 

@@ -128,6 +128,20 @@ RAG_TIMEOUT         = int(os.environ.get("ANON_LMSTUDIO_TIMEOUT", "120"))   # se
 # Índice de la guía y las FAQ: un JSON con los trozos y sus vectores (lo crea server/rag_index.py).
 RAG_INDEX_FILE = str(DATA_DIR / "rag_index.json")
 
+# --- Recuperación ---------------------------------------------------------
+# "rag": se envían al modelo los trozos más parecidos a la pregunta.
+# "completo": se envían todos los trozos (referencia para comparar calidad y tiempos;
+#             necesita un contexto amplio en LM Studio, unos 8192 tokens).
+RAG_MODE = os.environ.get("ANON_RAG_MODO", "rag")
+
+# Trozos que recibe el modelo. Más trozos dan más contexto, pero un modelo de 1B se
+# distrae con información que no viene al caso y tarda más en leerla.
+RAG_TOP_K          = int(os.environ.get("ANON_RAG_TOP_K", "3"))
+# Similitud coseno mínima (0-1) para usar un trozo. Por debajo no se llama al modelo y se
+# responde que no hay información: es mejor que dejarle contestar sin documentación.
+# Depende del modelo de embeddings; calibrar con: python -m server.rag_index buscar "pregunta".
+RAG_MIN_SIMILARITY = float(os.environ.get("ANON_RAG_MIN_SIMILITUD", "0.35"))
+
 # Orígenes de navegador aceptados en peticiones que modifican datos
 # (Vite en desarrollo y en preview, y el propio Flask).
 _DEFAULT_ORIGINS = (
