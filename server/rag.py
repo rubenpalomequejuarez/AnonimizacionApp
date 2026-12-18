@@ -9,7 +9,8 @@ Funcionamiento (RAG sin base de datos vectorial):
   3. Los RAG_TOP_K trozos más parecidos se envían al modelo de chat como contexto.
      Si ninguno llega a RAG_MIN_SIMILARITY no se llama al modelo.
 
-Los dos modelos se ejecutan en LM Studio, en esta máquina (ver url_local en config.py).
+Los modelos los sirve un servidor local compatible con la API de OpenAI: llama.cpp en
+Docker o LM Studio (ver RAG_CHAT_URL y url_local en config.py).
 """
 import json
 import math
@@ -19,12 +20,13 @@ import urllib.request
 
 from .config import (
     RAG_CHAT_MODEL,
+    RAG_CHAT_URL,
     RAG_EMBEDDING_MODEL,
+    RAG_EMBEDDING_URL,
     RAG_GENERATION,
     RAG_HISTORY_CHARS,
     RAG_HISTORY_MESSAGES,
     RAG_INDEX_FILE,
-    RAG_LMSTUDIO_URL,
     RAG_MIN_SIMILARITY,
     RAG_MODE,
     RAG_TIMEOUT,
@@ -51,12 +53,12 @@ INSTRUCCIONES = (
 
 
 class ErrorChat(ApiError):
-    """503: el chat no está disponible (LM Studio apagado, índice ausente o desfasado)."""
+    """503: el chat no está disponible (servidor de modelos apagado, índice ausente o desfasado)."""
     status = 503
 
 
 # ============================================================
-# LM STUDIO
+# SERVIDOR DE MODELOS (llama.cpp o LM Studio)
 # ============================================================
 
 # Sin proxy: la URL ya se ha validado como local y no debe salir de la máquina
@@ -65,8 +67,10 @@ _abrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
 
 def _peticion(endpoint, carga):
+    # Los embeddings pueden estar en otro servidor (en Docker, cada modelo tiene el suyo).
+    base = RAG_EMBEDDING_URL if endpoint == "/embeddings" else RAG_CHAT_URL
     request = urllib.request.Request(
-        f"{RAG_LMSTUDIO_URL}{endpoint}",
+        f"{base}{endpoint}",
         data=json.dumps(carga).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
@@ -75,15 +79,15 @@ def _peticion(endpoint, carga):
         with _abrir(request, timeout=RAG_TIMEOUT) as respuesta:
             return json.loads(respuesta.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        # LM Studio responde 4xx si el modelo indicado no está descargado o cargado.
+        # 4xx: el modelo indicado no está cargado o su identificador no coincide.
         raise ErrorChat(
-            f"LM Studio ha rechazado la petición ({exc.code}). Comprueba que el modelo "
+            f"El servidor de modelos ha rechazado la petición ({exc.code}). Comprueba que el modelo "
             f"'{carga.get('model')}' está descargado y que su identificador es correcto."
         ) from exc
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         raise ErrorChat(
-            "El asistente no está disponible: no se puede contactar con LM Studio. "
-            "Comprueba que su servidor local está iniciado."
+            "El asistente no está disponible: no se puede contactar con el servidor de modelos. "
+            "Puede que aún se esté iniciando; inténtalo en unos minutos."
         ) from exc
 
 
@@ -107,7 +111,7 @@ def _vectorizar(textos):
     datos = _peticion("/embeddings", {"model": RAG_EMBEDDING_MODEL, "input": textos})
     items = datos.get("data") if isinstance(datos, dict) else None
     if not isinstance(items, list) or len(items) != len(textos):
-        raise ErrorChat("LM Studio no ha devuelto los vectores esperados.")
+        raise ErrorChat("El servidor de modelos no ha devuelto los vectores esperados.")
     return [item["embedding"] for item in sorted(items, key=lambda i: i.get("index", 0))]
 
 

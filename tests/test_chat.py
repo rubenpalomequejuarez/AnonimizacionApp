@@ -1,8 +1,9 @@
 """Chat de ayuda (server/rag.py, server/rag_index.py, server/routes_chat.py).
 
-LM Studio no se usa en los tests: se sustituyen las llamadas de embeddings y de chat.
+Los tests no usan ningún servidor de modelos: se sustituyen las llamadas de embeddings y de chat.
 """
 import importlib
+import io
 import json
 
 import pytest
@@ -14,6 +15,7 @@ import pytest
 
 def test_url_de_lm_studio_solo_local(env):
     assert env.config.url_local("http://host.docker.internal:1234/v1/") == "http://host.docker.internal:1234/v1"
+    assert env.config.url_local("http://llm-chat:8080/v1") == "http://llm-chat:8080/v1"
     with pytest.raises(ValueError):
         env.config.url_local("https://api.ejemplo.com/v1")
 
@@ -21,6 +23,26 @@ def test_url_de_lm_studio_solo_local(env):
 # ============================================================
 # INDEXACIÓN
 # ============================================================
+
+def test_embeddings_y_chat_van_a_su_servidor(env, monkeypatch):
+    modulo = importlib.import_module("server.rag")
+    monkeypatch.setattr(modulo, "RAG_CHAT_URL", "http://llm-chat:8080/v1")
+    monkeypatch.setattr(modulo, "RAG_EMBEDDING_URL", "http://llm-embeddings:8080/v1")
+    urls = []
+
+    class Respuesta(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+
+    def falso_abrir(request, timeout):
+        urls.append(request.full_url)
+        return Respuesta(b"{}")
+
+    monkeypatch.setattr(modulo, "_abrir", falso_abrir)
+    modulo._peticion("/embeddings", {})
+    modulo._peticion("/chat/completions", {})
+    assert urls == ["http://llm-embeddings:8080/v1/embeddings", "http://llm-chat:8080/v1/chat/completions"]
+
 
 def test_prefijos_de_embeddinggemma(env, monkeypatch):
     modulo = importlib.import_module("server.rag")
@@ -104,7 +126,7 @@ def _escribir_indice(env, trozos, modelo=None):
 
 @pytest.fixture
 def rag(env, monkeypatch):
-    """server.rag con LM Studio simulado: la pregunta vale [1, 0, 0] y el chat responde fijo."""
+    """server.rag con el servidor simulado: la pregunta vale [1, 0, 0] y el chat responde fijo."""
     modulo = importlib.import_module("server.rag")
     llamadas = []
 

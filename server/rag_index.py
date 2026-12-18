@@ -4,7 +4,7 @@ Los documentos (Markdown: guía de usuario, preguntas frecuentes...) se indexan
 desde la línea de órdenes y el resultado se guarda en RAG_INDEX_FILE. El backend
 solo lee ese archivo.
 
-    python -m server.rag_index trozos  RUTA...              # muestra los trozos (no usa LM Studio)
+    python -m server.rag_index trozos  RUTA...              # muestra los trozos (no usa los modelos)
     python -m server.rag_index indexar RUTA... [--forzar]   # vectoriza y guarda el índice
     python -m server.rag_index buscar  "pregunta"           # similitudes, para calibrar el umbral
 
@@ -156,7 +156,7 @@ def trocear_guia(texto):
 
 
 # ============================================================
-# INDEXACIÓN (usa LM Studio para los vectores)
+# INDEXACIÓN (usa el modelo de embeddings para los vectores)
 # ============================================================
 
 def localizar_documentos(rutas):
@@ -235,7 +235,7 @@ def _main(argv=None):
         sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="python -m server.rag_index", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="orden", required=True)
-    p = sub.add_parser("trozos", help="muestra cómo se trocean los documentos (no usa LM Studio)")
+    p = sub.add_parser("trozos", help="muestra cómo se trocean los documentos (no usa los modelos)")
     p.add_argument("rutas", nargs="+", metavar="RUTA")
     p = sub.add_parser("indexar", help="vectoriza los documentos y guarda el índice")
     p.add_argument("rutas", nargs="+", metavar="RUTA")

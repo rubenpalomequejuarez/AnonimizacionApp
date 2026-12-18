@@ -7,10 +7,13 @@ services:
       FLASK_DEBUG: "0"
       FLASK_HOST: 0.0.0.0
       HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
-      ANON_LMSTUDIO_URL: ${ANON_LMSTUDIO_URL:-http://host.docker.internal:1234/v1}
-      ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-text-embedding-embeddinggemma-300m}
+      # Chat de ayuda: cada modelo lo sirve su contenedor de llama.cpp (ver más abajo).
+      # Los identificadores coinciden con el --alias de cada servicio.
+      ANON_CHAT_URL: ${ANON_CHAT_URL:-http://llm-chat:8080/v1}
+      ANON_EMBEDDING_URL: ${ANON_EMBEDDING_URL:-http://llm-embeddings:8080/v1}
       ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-llama-3.2-1b-instruct}
-      ANON_LMSTUDIO_TIMEOUT: ${ANON_LMSTUDIO_TIMEOUT:-120}
+      ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-text-embedding-embeddinggemma-300m}
+      ANON_LLM_TIMEOUT: ${ANON_LLM_TIMEOUT:-120}
       # Orígenes desde los que se aceptan cambios. Si se abre a la red, añadir la dirección en .env
       ANON_ALLOWED_ORIGINS: ${ANON_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       # Monitor de recursos (solo admins): el backend consulta a Prometheus dentro de la red de Docker
@@ -23,6 +26,8 @@ services:
       - .:/app
       - huggingface_cache:/root/.cache/huggingface
     extra_hosts:
+      # Solo para usar LM Studio del anfitrión en vez de llama.cpp:
+      # ANON_CHAT_URL=http://host.docker.internal:1234/v1 (y ANON_EMBEDDING_URL igual).
       - "host.docker.internal:host-gateway"
     healthcheck:
       test:
@@ -51,6 +56,55 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # ============================================================
+  # MODELOS DEL CHAT DE AYUDA: llama.cpp, el motor que usa LM Studio por dentro.
+  # Un servidor por modelo, con API compatible con OpenAI (/v1/chat/completions y
+  # /v1/embeddings). La primera vez descargan el modelo de Hugging Face al volumen
+  # llm_models (unos 1,1 GB en total); después arrancan en segundos.
+  # Sin `ports:`: solo los usa la API, dentro de la red de Docker.
+  # ============================================================
+
+  llm-chat:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13449   # versión fija: se actualiza a propósito
+    environment:
+      LLAMA_CACHE: /models
+      HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
+    command:
+      - -hf
+      - bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M
+      - --alias
+      - llama-3.2-1b-instruct
+      - -c
+      - "4096"             # contexto (ver RAG_GENERATION en server/config.py)
+      - -np
+      - "1"                # una petición a la vez: los 4096 tokens son para ella
+    volumes:
+      - llm_models:/models
+    restart: unless-stopped
+
+  llm-embeddings:
+    image: ghcr.io/ggml-org/llama.cpp:server-b13449
+    environment:
+      LLAMA_CACHE: /models
+      HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
+    command:
+      - -hf
+      - ggml-org/embeddinggemma-300M-GGUF:Q8_0
+      - --alias
+      - text-embedding-embeddinggemma-300m
+      - --embeddings
+      - -c
+      - "2048"             # máximo de EmbeddingGemma
+      # En embeddings cada texto se procesa entero en un lote: un trozo de 350 palabras
+      # pasa de los 512 tokens del lote por defecto.
+      - -b
+      - "2048"
+      - -ub
+      - "2048"
+    volumes:
+      - llm_models:/models
+    restart: unless-stopped
 
   # ============================================================
   # MONITORIZACIÓN: cAdvisor mide los contenedores y Prometheus guarda las métricas.
@@ -87,3 +141,4 @@ services:
 volumes:
   huggingface_cache:
   prometheus_data:
+  llm_models:
