@@ -184,6 +184,28 @@ python manage_users.py enable luis
 
 Con Docker, antepón `docker compose exec api`. Los cambios se aplican sin reiniciar.
 
+### Chat de ayuda (Guía IA)
+
+El botón **Guía IA** abre un chat que responde dudas sobre el uso de la aplicación a partir
+de la documentación de `docs/ayuda/` (guía de usuario y preguntas frecuentes). Funciona con
+dos modelos locales en [LM Studio](https://lmstudio.ai), sin enviar nada fuera de la máquina:
+
+- **Llama 3.2 1B Instruct** (Q4_K_M) redacta las respuestas.
+- **EmbeddingGemma 300M** convierte la documentación y las preguntas en vectores para buscar
+  los fragmentos relevantes.
+
+Pasos, con el servidor de LM Studio iniciado y los dos modelos descargados:
+
+```bash
+python -m server.rag_index trozos docs/ayuda       # revisa cómo se trocea (no usa LM Studio)
+python -m server.rag_index indexar docs/ayuda      # crea rag_index.json
+python -m server.rag_index buscar "¿cómo exporto a PDF?"   # para calibrar ANON_RAG_MIN_SIMILITUD
+```
+
+Con Docker, antepón `docker compose exec api`. Hay que volver a indexar cuando cambie la
+documentación o el modelo de embeddings; no hace falta reiniciar el backend. No se usa una
+base de datos vectorial: con unas decenas de fragmentos basta compararlos todos.
+
 ## Configuración
 
 | Variable | Por defecto | Para qué |
