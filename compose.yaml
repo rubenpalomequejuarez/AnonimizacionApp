@@ -7,6 +7,10 @@ services:
       FLASK_DEBUG: "0"
       FLASK_HOST: 0.0.0.0
       HF_TOKEN: ${HUGGING_FACE_API_KEY:-}
+      ANON_LMSTUDIO_URL: ${ANON_LMSTUDIO_URL:-http://host.docker.internal:1234/v1}
+      ANON_EMBEDDING_MODEL: ${ANON_EMBEDDING_MODEL:-text-embedding-embeddinggemma-300m}
+      ANON_CHAT_MODEL: ${ANON_CHAT_MODEL:-llama-3.2-1b-instruct}
+      ANON_LMSTUDIO_TIMEOUT: ${ANON_LMSTUDIO_TIMEOUT:-120}
       # Orígenes desde los que se aceptan cambios. Si se abre a la red, añadir la dirección en .env
       ANON_ALLOWED_ORIGINS: ${ANON_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
       # Monitor de recursos (solo admins): el backend consulta a Prometheus dentro de la red de Docker
@@ -18,6 +22,8 @@ services:
     volumes:
       - .:/app
       - huggingface_cache:/root/.cache/huggingface
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test:
         - CMD

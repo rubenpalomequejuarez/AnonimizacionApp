@@ -86,6 +86,44 @@ PROMETHEUS_TIMEOUT = 2                # segundos por consulta
 CPU_RATE_WINDOW = "5s"                # media de unas 5 muestras: reacciona rápido sin dar saltos
 MAX_WORD_LENGTH = 200                 # Longitud máxima de una palabra de diccionario / lista
 
+# ============================================================
+# CHAT DE AYUDA (RAG sobre la guía de usuario y las FAQ, modelos en LM Studio)
+# Ver server/rag.py y el README (Chat de ayuda). Ningún dato sale de la máquina: la URL de
+# LM Studio solo puede ser local y las peticiones no pasan por ningún proxy.
+# ============================================================
+
+# Nombres de host que se consideran "esta máquina" (o el anfitrión, desde Docker).
+_HOSTS_LOCALES = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+
+
+def url_local(url):
+    """Devuelve la URL sin barra final si apunta a esta máquina; si no, lanza ValueError.
+
+    Se admiten localhost, 127.0.0.1, ::1, host.docker.internal y nombres sin puntos
+    (servicios de la propia red de Docker, p. ej. http://lmstudio:1234). Un dominio o
+    una IP de otra máquina se rechaza: el backend no arranca.
+    """
+    from urllib.parse import urlsplit
+
+    partes = urlsplit(url)
+    host = (partes.hostname or "").lower()
+    if partes.scheme not in ("http", "https") or not host:
+        raise ValueError(f"ANON_LMSTUDIO_URL no es una URL válida: {url!r}")
+    nombre_de_servicio = "." not in host and ":" not in host   # p. ej. "lmstudio"
+    if host not in _HOSTS_LOCALES and not nombre_de_servicio:
+        raise ValueError(
+            f"ANON_LMSTUDIO_URL debe apuntar a un servidor local, no a {host!r}. "
+            "El chat solo puede usar modelos que se ejecuten en esta máquina."
+        )
+    return url.rstrip("/")
+
+
+RAG_LMSTUDIO_URL    = url_local(os.environ.get("ANON_LMSTUDIO_URL", "http://127.0.0.1:1234/v1"))
+# Identificadores tal como los muestra LM Studio en GET /v1/models.
+RAG_CHAT_MODEL      = os.environ.get("ANON_CHAT_MODEL", "llama-3.2-1b-instruct")
+RAG_EMBEDDING_MODEL = os.environ.get("ANON_EMBEDDING_MODEL", "text-embedding-embeddinggemma-300m")
+RAG_TIMEOUT         = int(os.environ.get("ANON_LMSTUDIO_TIMEOUT", "120"))   # segundos
+
 # Orígenes de navegador aceptados en peticiones que modifican datos
 # (Vite en desarrollo y en preview, y el propio Flask).
 _DEFAULT_ORIGINS = (

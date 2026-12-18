@@ -195,6 +195,10 @@ Con Docker, antepón `docker compose exec api`. Los cambios se aplican sin reini
 | `ANON_SECRET_KEY` | — | Clave de firma de las sesiones; si falta, se usa `secret.key` |
 | `ANON_SESSION_HOURS` | `8` | Duración de la sesión |
 | `ANON_PROMETHEUS_URL` | — | Dirección de Prometheus. Vacía, el monitor queda desactivado |
+| `ANON_LMSTUDIO_URL` | `http://127.0.0.1:1234/v1` (Docker: `http://host.docker.internal:1234/v1`) | API de LM Studio. Solo se admiten direcciones locales |
+| `ANON_EMBEDDING_MODEL` | `text-embedding-embeddinggemma-300m` | Modelo de embeddings, para indexar y buscar |
+| `ANON_CHAT_MODEL` | `llama-3.2-1b-instruct` | Modelo que redacta las respuestas del chat |
+| `ANON_LMSTUDIO_TIMEOUT` | `120` | Segundos máximos de espera a LM Studio |
 | `FLASK_DEBUG` | `0` | Con `1` activa el depurador. Nunca en producción |
 
 Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY` y `ANON_ALLOWED_ORIGINS` van en el `.env`;
