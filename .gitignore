@@ -68,3 +68,6 @@ lugares.json
 organizaciones.json
 fechas.json
 
+# Índice del chat de ayuda: se genera con python -m server.rag_index
+rag_index.json
+

@@ -219,6 +219,7 @@ Los datos se guardan en archivos dentro de `ANON_DATA_DIR`:
 | `audit.jsonl` | Registro de eventos |
 | `dictionary.json` | Diccionario, con propietario por palabra |
 | `nombres.json`, `lugares.json`, `organizaciones.json`, `fechas.json` | Listas de términos |
+| `rag_index.json` | Índice del chat de ayuda (trozos y vectores). Se regenera con `server.rag_index` |
 
 `users.json`, `secret.key` y `audit.jsonl` no deben subirse nunca al repositorio: ya están
 en `.gitignore`.

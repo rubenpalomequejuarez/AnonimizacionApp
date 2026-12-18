@@ -124,6 +124,10 @@ RAG_CHAT_MODEL      = os.environ.get("ANON_CHAT_MODEL", "llama-3.2-1b-instruct")
 RAG_EMBEDDING_MODEL = os.environ.get("ANON_EMBEDDING_MODEL", "text-embedding-embeddinggemma-300m")
 RAG_TIMEOUT         = int(os.environ.get("ANON_LMSTUDIO_TIMEOUT", "120"))   # segundos
 
+# --- Indexación ----------------------------------------------------------
+# Índice de la guía y las FAQ: un JSON con los trozos y sus vectores (lo crea server/rag_index.py).
+RAG_INDEX_FILE = str(DATA_DIR / "rag_index.json")
+
 # Orígenes de navegador aceptados en peticiones que modifican datos
 # (Vite en desarrollo y en preview, y el propio Flask).
 _DEFAULT_ORIGINS = (
