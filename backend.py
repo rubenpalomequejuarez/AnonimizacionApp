@@ -9,6 +9,7 @@ from server.errors import register_error_handlers
 from server.routes_admin import admin_bp
 from server.routes_anonymize import anonymize_bp
 from server.routes_lists import lists_bp
+from server.routes_chat import chat_bp
 
 # ============================================================
 # APP
@@ -24,6 +25,7 @@ init_auth(app)
 app.register_blueprint(anonymize_bp)
 app.register_blueprint(lists_bp)
 app.register_blueprint(admin_bp)
+app.register_blueprint(chat_bp)
 
 
 # Errores: siempre JSON, sin detalles internos (ver server/errors.py)

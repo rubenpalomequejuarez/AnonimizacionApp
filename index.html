@@ -281,6 +281,10 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       Diccionario
     </button>
+    <button id="boton-chat" class="boton">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+      Guía IA
+    </button>
     <button id="boton-tema" class="boton">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       Modo oscuro
@@ -387,6 +391,32 @@
 
   </section>
 </main>
+
+<div id="modal-chat" class="modal-chat" hidden>
+  <aside class="contenedor-chat" role="dialog" aria-modal="true" aria-labelledby="titulo-chat">
+    <header class="encabezado-chat">
+      <div>
+        <h2 id="titulo-chat">Guía de usuario</h2>
+        <p id="estado-chat">Documentación local</p>
+      </div>
+      <button id="cerrar-chat" class="boton-cerrar-modal" type="button" aria-label="Cerrar">&times;</button>
+    </header>
+
+    <div id="mensajes-chat" class="mensajes-chat" aria-live="polite">
+      <div class="mensaje-chat mensaje-asistente">
+        Pregúntame cómo usar la aplicación. Respondo con la guía de usuario y las preguntas frecuentes, así que revisa los pasos si algo no encaja.
+      </div>
+    </div>
+
+    <form id="form-chat" class="form-chat">
+      <label for="entrada-chat" class="sr-only">Pregunta</label>
+      <textarea id="entrada-chat" rows="2" maxlength="1000"
+                placeholder="¿Cómo puedo anonimizar un PDF?" required></textarea>
+      <button id="enviar-chat" type="submit" class="boton-chat-enviar">Enviar</button>
+    </form>
+
+  </aside>
+</div>
 
 <!-- MONITOR DE RECURSOS (solo admins). Una fila por contenedor (api, web): las genera
      src/ui/resourceMonitor.js con GET /admin/resources (datos de cAdvisor + Prometheus). -->

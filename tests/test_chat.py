@@ -177,3 +177,55 @@ def test_historial_recortado(env, rag):
     mensajes = rag.llamadas[-1][1]["messages"]
     assert [m["role"] for m in mensajes].count("system") == 1
     assert len(mensajes) == 1 + env.config.RAG_HISTORY_MESSAGES + 1
+
+
+# ============================================================
+# RUTAS
+# ============================================================
+
+def test_status_requiere_sesion(env):
+    assert env.app.test_client().get("/chat/status").status_code == 401
+
+
+def test_status_sin_indice(env):
+    data = env.login("ana").get("/chat/status").get_json()
+    assert data["indexed"] is False
+    assert data["chunks"] == 0
+
+
+def test_status_con_indice(env):
+    _escribir_indice(env, [("Guardar", [1, 0, 0]), ("Imprimir", [0, 1, 0])])
+    data = env.login("ana").get("/chat/status").get_json()
+    assert data["indexed"] is True
+    assert data["chunks"] == 2
+    assert data["documents"] == ["preguntas-frecuentes.md"]
+
+
+def test_pregunta_vacia_o_larga(env):
+    client = env.login("ana")
+    assert client.post("/chat/message", json={"question": "   "}).status_code == 400
+    larga = "a" * (env.config.RAG_MAX_QUESTION + 1)
+    assert client.post("/chat/message", json={"question": larga}).status_code == 400
+
+
+def test_sin_indice_responde_503(env):
+    r = env.login("ana").post("/chat/message", json={"question": "¿Cómo guardo?"})
+    assert r.status_code == 503
+    assert "indexada" in r.get_json()["error"]
+
+
+def test_respuesta_y_fuentes(env, rag):
+    _escribir_indice(env, [("Guardar", [1, 0, 0]), ("Imprimir", [0, 1, 0])])
+    r = env.login("ana").post("/chat/message", json={"question": "¿Cómo guardo?", "history": []})
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["answer"] == "Pulsa Guardar."
+    assert [s["titulo"] for s in data["sources"]] == ["Guardar"]
+
+
+def test_auditoria_sin_texto_de_la_pregunta(env, rag):
+    _escribir_indice(env, [("Guardar", [1, 0, 0])])
+    env.login("ana").post("/chat/message", json={"question": "pregunta-secreta"})
+    contenido = (env.data / "audit.jsonl").read_text(encoding="utf-8")
+    assert "chat_question" in contenido
+    assert "pregunta-secreta" not in contenido

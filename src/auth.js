@@ -18,7 +18,7 @@ const cajaError  = document.getElementById('login-error')
 const botonEnvio = document.getElementById('login-enviar')
 const chipUser   = document.getElementById('usuario-actual')
 
-const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin']
+const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin', 'modal-chat']
 
 function mostrarClave(visible) {
   campoClave.type = visible ? 'text' : 'password'
@@ -49,7 +49,10 @@ function limpiarDatosLocales() {
   reiniciarVisor()
   MODALES.forEach(id => {
     const modal = document.getElementById(id)
-    if (modal) modal.style.display = 'none'
+    if (modal) {
+      modal.style.display = 'none'
+      modal.hidden = true
+    }
   })
   document.getElementById('lista-diccionario').innerHTML = ''
   limpiarAdmin()
@@ -70,6 +73,7 @@ function mostrarLogin(mensaje = '') {
 // Guarda el usuario, actualiza el indicador de sesión y muestra la aplicación.
 function entrarEnApp(user) {
   state.usuario = user
+  chipUser.dataset.role = user.role
 
   chipUser.textContent = ''
   const nombre = document.createElement('span')
