@@ -22,7 +22,7 @@ document.getElementById('boton-guardar').onclick = () => {
 
   // Cada opción realiza la exportación en el formato indicado.
   const items = [
-    { label: '📄 Guardar como PDF',  fn: () => { const { jsPDF } = window.jspdf; const doc = new jsPDF(); doc.text(doc.splitTextToSize(text, 180), 10, 10); doc.save('documento_anonimizado.pdf') } },
+    { label: '📄 Guardar como PDF',  fn: () => exportarPDF(text) },
     { label: '📝 Guardar como TXT',  fn: () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), download: 'documento_anonimizado.txt' }); a.click() } },
     { label: '🗂️ Guardar como JSON', fn: () => exportarJSON() },
   ]
@@ -40,6 +40,24 @@ document.getElementById('boton-guardar').onclick = () => {
   document.body.appendChild(menu)
   const closeMenu = () => { if (menu.parentNode) menu.parentNode.removeChild(menu) }
   setTimeout(() => document.addEventListener('click', closeMenu, { once: true }), 0)
+}
+
+// Descarga el texto en un PDF A4. jsPDF no pasa de página por sí solo (lo que no cabe se
+// pierde), así que las líneas se reparten aquí en tantas páginas como haga falta.
+function exportarPDF(text) {
+  const { jsPDF } = window.jspdf
+  const doc = new jsPDF()
+  const margen     = 15   // mm
+  const ancho      = doc.internal.pageSize.getWidth() - 2 * margen
+  const altoLinea  = doc.getLineHeight() / doc.internal.scaleFactor   // de puntos a mm
+  const porPagina  = Math.floor((doc.internal.pageSize.getHeight() - 2 * margen) / altoLinea)
+  const lineas     = doc.splitTextToSize(text, ancho)
+
+  for (let i = 0; i < lineas.length; i += porPagina) {
+    if (i > 0) doc.addPage()
+    doc.text(lineas.slice(i, i + porPagina), margen, margen, { baseline: 'top' })
+  }
+  doc.save('documento_anonimizado.pdf')
 }
 
 // Construye y descarga un JSON con metadatos y el detalle de cada token mostrado.

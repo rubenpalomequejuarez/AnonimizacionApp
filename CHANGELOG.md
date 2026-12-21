@@ -14,6 +14,11 @@ cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con co
   anonimización. Desaparecen `reemplazo` y `palabras_excluidas_manualmente`; en su lugar,
   `texto` contiene la etiqueta y `total_excluidas_manualmente`, solo el número.
 
+### Corregido
+
+- El PDF exportado perdía el texto que no cabía en la primera hoja (unas 44 líneas). Ahora
+  ocupa todas las hojas necesarias.
+
 ## [4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...v4.2.1) - 2026-12-03
 
 Correcciones en la anonimización y en la gestión de errores. No añade funcionalidades.

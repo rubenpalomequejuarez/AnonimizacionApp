@@ -234,9 +234,9 @@ Se guarda el resultado de la página que estás viendo en el panel derecho. Para
 
 No. El PDF que genera la aplicación contiene solo el texto anonimizado, sin el diseño, las imágenes ni las tablas del documento original. Si necesitas conservar el formato, usa el texto guardado como referencia para preparar la versión final.
 
-### El PDF guardado está cortado y le falta texto, ¿qué hago?
+### Al PDF guardado le falta texto o páginas, ¿por qué?
 
-Usa Guardar como TXT, que siempre contiene el texto completo de la página. Al guardar como PDF solo caben unas 44 líneas: si la página tiene más texto, el final no aparece. Comprueba siempre el PDF antes de compartirlo.
+Porque al guardar se descarga solo la página que estás viendo, no el documento entero. Pasa a la página siguiente y vuelve a pulsar Guardar. Si una página tiene mucho texto, el PDF ocupa varias hojas.
 
 ### ¿Qué contiene el archivo JSON y puedo compartirlo?
 
