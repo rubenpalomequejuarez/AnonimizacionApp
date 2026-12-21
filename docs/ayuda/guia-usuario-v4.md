@@ -43,7 +43,7 @@ protección de datos sea un requisito esencial.
 
 A diferencia de la primera versión, la aplicación ya no se abre libremente: ahora es
 necesario iniciar sesión con un usuario y una contraseña, y lo que cada persona guarda en
-su diccionario le pertenece a ella. Esto se explica con más detalle en el punto 3.
+su diccionario le pertenece a ella. Esto se explica con más detalle en el punto 5.
 
 ---
 
@@ -58,13 +58,12 @@ persona administradora de la herramienta.
 El icono del ojo, junto al campo de contraseña, permite mostrarla u ocultarla mientras se
 escribe, para comprobar que no haya errores antes de pulsar **Entrar**.
 
-Si la contraseña se introduce mal varias veces seguidas, la cuenta se bloquea
-temporalmente por motivos de seguridad. En ese caso basta con esperar unos minutos y
-volver a intentarlo.
+Si la contraseña se introduce mal 5 veces seguidas, la cuenta se bloquea durante 15 minutos
+por motivos de seguridad. En ese caso basta con esperar ese tiempo y volver a intentarlo.
 
 Una vez dentro, la sesión permanece abierta mientras se usa la aplicación con normalidad.
-Para salir, se usa el botón **Cerrar sesión** de la cabecera (ver punto siguiente), que también
-aparece automáticamente si la sesión caduca por inactividad.
+Para salir, se usa el botón **Cerrar sesión** de la cabecera (ver punto siguiente). Tras
+8 horas sin usar la aplicación, la sesión caduca y vuelve a mostrarse la pantalla de acceso.
 
 ---
 
@@ -77,20 +76,24 @@ las principales funcionalidades, y a continuación el nombre del usuario con ses
 
 ![Interfaz principal de la aplicación](img/guia-interfaz-principal.png)
 
-A continuación, se describen los distintos elementos disponibles:
+### Botones para trabajar con el documento
 
 - **Abrir PDF**: Permite seleccionar y cargar un documento en formato PDF para su
   posterior tratamiento.
 - **Anonimizar**: Inicia el proceso de detección de datos sensibles. Durante este
   proceso, se muestran las distintas entidades detectadas, ofreciendo la posibilidad de
-  anonimizar o mantener cada una de ellas.
-- **Guardar**: Permite almacenar el documento anonimizado, ofreciendo la opción de
-  exportarlo en formato `.txt`, `.pdf` o `.json`.
-- **Imprimir**: Envía a impresión el contenido anonimizado del documento.
-- **Reiniciar**: Restablece la aplicación a su estado inicial, eliminando cualquier cambio
-  realizado.
+  anonimizar o mantener cada una de ellas. Si se cancela, las que falten se anonimizan.
+- **Guardar**: Descarga el texto anonimizado de la página actual en formato `.txt`, `.pdf`
+  o `.json`. El `.json` incluye también los datos originales: no debe compartirse como
+  documento anonimizado.
+- **Imprimir**: Envía a impresión el texto anonimizado de la página actual.
+- **Reiniciar**: Cierra el documento y descarta el resultado, sin pedir confirmación.
+
+### Botones de configuración, ayuda y cuenta
+
 - **Diccionario**: Accede a una lista de términos personalizados añadidos por el usuario,
   permitiendo su consulta y eliminación.
+- **Guía IA**: Abre un asistente que responde dudas sobre el uso de la aplicación.
 - **Modo oscuro**: Cambia la apariencia de la interfaz a un tema oscuro, facilitando la
   visualización en entornos con baja iluminación. La preferencia se recuerda la próxima
   vez que se entre.
@@ -121,10 +124,13 @@ la vez, y combinarlos entre sí.
   DNI), desmarcando los que no interesen.
 - **Anonimización por RegEx**: usa expresiones regulares. Es más rápido, pero menos
   preciso que la IA; resulta útil para formatos muy reconocibles (teléfonos, correos,
-  fechas, DNI, etc.).
+  fechas, DNI, etc.). Es el único método que detecta direcciones postales.
 - **Diccionario personalizado**: anonimiza únicamente las palabras que el propio
   usuario (o un administrador, si son de ámbito general) haya guardado en su
   diccionario.
+
+Los cambios se aplican al momento en la página que se está viendo. Al recargar la página,
+los ajustes vuelven a su estado inicial: solo la IA activada.
 
 ---
 
@@ -134,18 +140,20 @@ La aplicación presenta dos áreas principales de trabajo, divididas en dos pane
 
 ### Panel izquierdo (visualización del PDF)
 
-En esta sección se muestra el documento original. Desde aquí, el usuario puede interactuar
+En esta sección se muestra el texto original de la página, sin imágenes ni formato. Desde aquí, el usuario puede interactuar
 con el contenido seleccionando texto para añadirlo al diccionario de anonimización. También
 dispone de controles de navegación que permiten desplazarse entre las distintas páginas
 del documento.
 
 ### Panel derecho (texto editable y anonimizado)
 
-En esta área se presenta el texto procesado, permitiendo su edición directa. Entre sus
-funcionalidades se incluyen:
+En esta área se presenta el texto procesado. Se puede editar directamente, haciendo clic
+en él y escribiendo. Los cambios hechos a mano se pierden al cambiar de página, así que
+conviene guardar antes. Entre sus funcionalidades se incluyen:
 
 - Añadir palabras al diccionario personalizado
-- Eliminar la anonimización de términos concretos, restaurando el texto original
+- Eliminar la anonimización de un término, haciendo clic sobre su etiqueta, para restaurar
+  el texto original
 - Buscar palabras específicas mediante una barra de búsqueda
 - Navegar por el contenido mediante scroll
 - Cambiar de página utilizando los controles inferiores
@@ -158,14 +166,14 @@ panel derecho.
 
 ## 5. El diccionario personalizado
 
-Cada palabra que se añade al diccionario —ya sea desde el menú de clic derecho sobre el
-texto seleccionado, o directamente desde el modal de **Diccionario**— pertenece a quien la
-creó. Esto significa que las palabras que guarde un usuario no afectan a los documentos de
-otro, salvo que un administrador las marque expresamente como palabras de uso general
-para toda la organización.
+Para añadir una palabra, se selecciona en el texto, se hace clic derecho sobre ella y se elige
+**Añadir al diccionario**. Para que se tache, el método **Diccionario personalizado** debe
+estar activado en **Ajustes**. El botón **Diccionario** sirve para consultar la lista y borrar.
 
-En la lista del diccionario, las palabras que no se pueden eliminar (por pertenecer a otra
-persona) se muestran con un pequeño candado en lugar del botón de borrar.
+Cada palabra pertenece a quien la añadió y no afecta a los documentos de otras personas,
+salvo las palabras globales.
+
+En la lista del diccionario, las palabras que no se pueden eliminar (por ser globales) se muestran con un pequeño candado en lugar del botón de borrar.
 
 ---
 
@@ -175,9 +183,10 @@ Los usuarios con permisos de administrador ven un botón adicional, **Administra
 cabecera. Desde ahí se puede:
 
 - Consultar la lista de usuarios de la aplicación, su rol y si están activos.
-- Dar de alta nuevos usuarios y restablecer contraseñas.
+- Dar de alta nuevos usuarios, cambiar su rol y restablecer contraseñas.
 - Activar o desactivar cuentas.
-- Consultar un resumen con las estadísticas de uso de la herramienta.
+- Consultar un resumen de las cuentas: total, activas, desactivadas, administradores y altas
+  recientes.
 
 Esta sección queda reservada para el personal encargado de gestionar la aplicación; el
 resto de usuarios no la ve ni puede acceder a ella.
