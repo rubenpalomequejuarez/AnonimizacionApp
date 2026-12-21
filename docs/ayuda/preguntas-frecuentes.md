@@ -240,7 +240,7 @@ Usa Guardar como TXT, que siempre contiene el texto completo de la página. Al g
 
 ### ¿Qué contiene el archivo JSON y puedo compartirlo?
 
-Contiene los datos personales originales, así que no lo compartas como documento anonimizado. Junto al texto anonimizado guarda cada palabra original, su tipo y el método que la detectó, además de la fecha y el número de página. Sirve para revisar el resultado internamente.
+Contiene el texto anonimizado y, para cada etiqueta, el tipo de dato y el método que lo detectó, además de la fecha y el número de página. No incluye los datos originales. Puedes compartirlo, pero revisa antes que no quede ningún dato personal sin tachar.
 
 ### Al guardar me dice "No hay texto para guardar", ¿por qué?
 

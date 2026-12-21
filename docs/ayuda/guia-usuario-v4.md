@@ -84,8 +84,8 @@ las principales funcionalidades, y a continuación el nombre del usuario con ses
   proceso, se muestran las distintas entidades detectadas, ofreciendo la posibilidad de
   anonimizar o mantener cada una de ellas. Si se cancela, las que falten se anonimizan.
 - **Guardar**: Descarga el texto anonimizado de la página actual en formato `.txt`, `.pdf`
-  o `.json`. El `.json` incluye también los datos originales: no debe compartirse como
-  documento anonimizado.
+  o `.json`. El `.json` añade el tipo de cada dato y el método que lo detectó, sin los
+  datos originales.
 - **Imprimir**: Envía a impresión el texto anonimizado de la página actual.
 - **Reiniciar**: Cierra el documento y descarta el resultado, sin pedir confirmación.
 

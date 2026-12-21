@@ -8,7 +8,11 @@ cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con co
 
 ## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...HEAD)
 
-Nada todavía.
+### Seguridad
+
+- El JSON exportado ya no contiene los datos originales, que permitían deshacer la
+  anonimización. Desaparecen `reemplazo` y `palabras_excluidas_manualmente`; en su lugar,
+  `texto` contiene la etiqueta y `total_excluidas_manualmente`, solo el número.
 
 ## [4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...v4.2.1) - 2026-12-03
 
