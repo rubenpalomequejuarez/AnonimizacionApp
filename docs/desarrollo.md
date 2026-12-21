@@ -1,6 +1,6 @@
 # Documentación técnica
 
-Versión **4.2.1**. Este documento explica cómo está montada la aplicación por dentro, para
+Versión **4.4.0**. Este documento explica cómo está montada la aplicación por dentro, para
 quien tenga que mantenerla o ampliarla. La instalación y el uso están en el
 [README](../README.md), y la lista de cambios de cada versión en el
 [CHANGELOG](../CHANGELOG.md).
@@ -52,9 +52,10 @@ Lo que se usa:
 | Detección de entidades | PyTorch 2.15, Transformers 5.23 (`BSC-LT/roberta_model_for_anonimization`) y spaCy 3.8 (`es_core_news_lg`) |
 | Sesiones | Cookie firmada de Flask, contraseñas con los hashes de Werkzeug |
 | Estilos | CSS a mano, con variables propias y sin frameworks |
-| Despliegue | Docker Compose: API, web, cAdvisor y Prometheus |
+| Chat de ayuda | llama.cpp con Llama 3.2 1B Instruct y EmbeddingGemma 300M |
+| Despliegue | Docker Compose: API, web, los dos modelos del chat, cAdvisor y Prometheus |
 | Monitorización | cAdvisor 0.61 y Prometheus 3.5 (LTS) |
-| Tests | pytest para el backend y `node:test` para la alineación del frontend |
+| Tests | pytest para el backend y `node:test` para la alineación y la exportación del frontend |
 
 ---
 
@@ -319,8 +320,8 @@ Los detalles de cada pieza están en los apartados [4.11](#411-serverresourcespy
 ## 3. Arquitectura
 
 Sigue siendo cliente-servidor desacoplado. El frontend lo sirve Vite en el 5173 y habla con
-Flask (5000) a través del proxy `/api`. Con Docker se suman cAdvisor y Prometheus, sin puertos
-publicados.
+Flask (5000) a través del proxy `/api`. Con Docker se suman cAdvisor, Prometheus y los dos
+servidores de modelos del chat, sin puertos publicados.
 
 ```
 proyecto/
@@ -340,6 +341,9 @@ proyecto/
 │   ├── models.py               Carga de los modelos NER y spaCy
 │   ├── patterns.py             Expresiones regulares compiladas
 │   ├── anonymizers.py          Los motores de anonimización
+│   ├── rag.py                  Chat de ayuda: búsqueda y respuesta
+│   ├── rag_index.py            Trocear e indexar docs/ayuda (consola)
+│   ├── routes_chat.py          Rutas del chat de ayuda
 │   ├── routes_anonymize.py     Rutas de anonimización
 │   ├── routes_lists.py         Rutas de diccionario y listas
 │   └── routes_admin.py         Rutas del panel de administración
@@ -363,12 +367,14 @@ proyecto/
 │   └── ui/
 │       ├── admin.js            Panel de administración: usuarios
 │       ├── adminStats.js       Panel de administración: estadísticas
+│       ├── chatbot.js          Ventana del chat de ayuda (Guía IA)
 │       ├── resourceMonitor.js  Monitor de recursos de la esquina
 │       ├── modals.js           Modales de diccionario y ajustes
 │       ├── settings.js         Ajustes y leyenda
 │       ├── contextMenu.js      Menú del clic derecho
 │       ├── theme.js            Modo oscuro
 │       └── toast.js            Avisos temporales
+├── docs/ayuda/                 Guía y preguntas frecuentes que indexa el chat
 ├── monitoring/
 │   └── prometheus.yml          Qué recoge Prometheus y cada cuánto
 ├── tests/                      pytest y, en tests/frontend/, node:test
@@ -378,7 +384,8 @@ proyecto/
 ├── Dockerfile.api
 ├── Dockerfile.web
 └── (datos)                     users.json, dictionary.json, nombres.json, lugares.json,
-                                organizaciones.json, fechas.json, audit.jsonl, secret.key
+                                organizaciones.json, fechas.json, audit.jsonl, secret.key,
+                                rag_index.json
 ```
 
 ### Flujo del código
@@ -683,6 +690,32 @@ Lo usan `auth.py`, `routes_lists.py` y `routes_anonymize.py`. `routes_admin.py` 
 construye sus errores con `jsonify`, porque es anterior a este módulo. Funciona igual, pero una
 ruta nueva debería usar `errors.py`.
 
+### 4.13. El chat de ayuda: `server/rag.py`, `rag_index.py` y `routes_chat.py`
+
+Responde dudas sobre el uso de la aplicación. No lee el PDF abierto. Es un RAG sin base de datos
+vectorial:
+
+1. **Indexar** (`python -m server.rag_index indexar docs/ayuda`, desde la consola). Cada
+   apartado de los Markdown es un trozo de entre 20 y 350 palabras. EmbeddingGemma calcula su
+   vector y todo se guarda en `rag_index.json`.
+2. **Buscar.** Se calcula el vector de la pregunta y se compara con todos los trozos (similitud
+   coseno). Con unas decenas de trozos no hace falta nada más.
+3. **Responder.** Los 3 más parecidos (`ANON_RAG_TOP_K`) se envían como contexto a Llama 3.2 1B.
+   Si ninguno llega a 0,35 (`ANON_RAG_MIN_SIMILITUD`) no se llama al modelo y se contesta que no
+   hay información.
+
+Lo que conviene saber para mantenerlo:
+
+- **Al cambiar `docs/ayuda/` o el modelo de embeddings hay que volver a indexar.** No hace falta
+  reiniciar: el backend relee el índice cuando cambia el archivo.
+- **Para calibrar el umbral**, `python -m server.rag_index buscar "pregunta"` muestra las
+  similitudes.
+- **Solo servidores locales.** `url_local()` de `config.py` impide arrancar si la dirección
+  apunta a un dominio o a la IP de otra máquina, y las peticiones no pasan por ningún proxy.
+- **Si falta el índice o el servidor de modelos no responde**, la ruta devuelve 503 con el
+  motivo (`ErrorChat`). El resto de la aplicación sigue funcionando.
+- Los parámetros de generación están explicados en `RAG_GENERATION`, en `config.py`.
+
 ---
 
 ## 5. La API
@@ -717,6 +750,13 @@ errores, que siempre tienen la forma `{"error": "<mensaje>"}` (ver
 | GET | `/get-list/<tipo>` | — | `nombres`, `lugares`, `organizaciones` o `fechas` |
 | POST | `/add-to-list/<tipo>` | `{word}` | Añade a la lista |
 | POST | `/remove-from-list/<tipo>` | `{word}` | Borra de la lista |
+
+### Chat de ayuda
+
+| Método | Ruta | Cuerpo | Qué hace |
+|---|---|---|---|
+| GET | `/chat/status` | — | Dice si la documentación está indexada y con cuántos trozos |
+| POST | `/chat/message` | `{question, history[]}` | Devuelve `{answer}`. 400 si la pregunta está vacía o pasa de 1 000 caracteres, 503 si el chat no está disponible |
 
 ### Administración (solo admins)
 
@@ -914,6 +954,11 @@ llegado.
 | `toast.js` | Los avisos que salen abajo a la derecha |
 | `search.js` | Buscar y resaltar sin romper las etiquetas ya puestas |
 | `export.js` | Guardar en PDF (con jsPDF), TXT y JSON, e imprimir (con el texto escapado) |
+| `chatbot.js` | La ventana **Guía IA**. La conversación solo está en memoria y se borra al cerrar sesión |
+
+Dos cosas de `export.js`: jsPDF no pasa de página por sí solo, así que `exportarPDF()` reparte
+las líneas entre las hojas; y el JSON nunca incluye los textos originales, porque con ellos se
+podría deshacer la anonimización.
 
 De `search.js` merece la pena un apunte: al resaltar recorre los nodos de texto con un
 `TreeWalker` que **rechaza** los que estén dentro de una etiqueta anonimizada. Si no lo
@@ -979,7 +1024,7 @@ El modo oscuro es la clase `.oscuro` en el `<body>`; se refleja también en `dat
 
 ## 8. `index.html`
 
-404 líneas. Lo que hay dentro:
+434 líneas. Lo que hay dentro:
 
 | Bloque | Qué es |
 |---|---|
@@ -988,6 +1033,7 @@ El modo oscuro es la clase `.oscuro` en el `<body>`; se refleja también en `dat
 | `#modal-diccionario` | La lista de palabras |
 | `#modal-ajustes` | Métodos activos y chips de tipos |
 | `#modal-admin` | El panel de administración |
+| `#modal-chat` | El chat de ayuda |
 | `#monitor-recursos` | El monitor de la esquina, oculto salvo para admins |
 | `header.encabezado-sitio` | Logo, botones, chip de usuario y botón de salir |
 | `main.contenido` | Panel del PDF a la izquierda y resultado a la derecha |
@@ -1020,6 +1066,7 @@ Todos van a parar a `DATA_DIR`, que por defecto es la raíz del proyecto y se pu
 | `lugares.json` | Lugares que hay que tachar siempre | No |
 | `organizaciones.json` | Organizaciones que hay que tachar siempre | No |
 | `fechas.json` | Fechas precalculadas en varios formatos y los años de 1900 a 2029 | No |
+| `rag_index.json` | Trozos y vectores del chat de ayuda. Se genera con `server.rag_index` | No |
 
 Ninguno está en el repositorio. Los tres primeros no deben subirse nunca: `users.json` tiene
 los hashes, `secret.key` permite falsificar sesiones y `audit.jsonl` lleva nombres de usuario
@@ -1033,7 +1080,7 @@ cualquier frase donde aparezca.
 
 ## 10. Docker y monitorización
 
-`compose.yaml` levanta cuatro servicios. La instalación paso a paso está en el
+`compose.yaml` levanta seis servicios. La instalación paso a paso está en el
 [README](../README.md#instalación); aquí van los detalles de cómo está montado.
 
 **`api`** usa `python:3.12-slim`. Publica el 5000 en `BIND_HOST` (por defecto `127.0.0.1`).
@@ -1067,7 +1114,12 @@ containerd que usa Docker Desktop. Sus opciones:
   servicio (`oneoff` distinto de `False`). En total son unas 25 series, unos 20-30 MB de disco
   en 7 días.
 
-Ninguno de los dos publica puertos: no tienen login. Si alguna vez hace falta abrirlos para
+**`llm-chat`** y **`llm-embeddings`** sirven los modelos del chat con llama.cpp, cada uno el suyo,
+con una API compatible con la de OpenAI. La primera vez los descargan de Hugging Face al volumen
+`llm_models` (unos 1,1 GB). El `--alias` de cada uno tiene que coincidir con `ANON_CHAT_MODEL` y
+`ANON_EMBEDDING_MODEL`. `api` no espera a que estén listos: mientras tanto, solo falla el chat.
+
+Ninguno de estos cuatro publica puertos: no tienen login. Si alguna vez hace falta abrirlos para
 depurar, que sea solo en `127.0.0.1`.
 
 **Consumo medido:** cAdvisor un 1,8 % de CPU y 34 MB de RAM, Prometheus un 0,3 % y 24 MB.
@@ -1094,14 +1146,26 @@ nota en pantalla.
 | `ANON_ALLOWED_ORIGINS` | localhost 5173/4173/5000 | Orígenes aceptados al escribir, separados por comas |
 | `ANON_PROMETHEUS_URL` | — | Dirección de Prometheus; vacía desactiva el monitor |
 | `ANON_COMPOSE_PROJECT` | — | Proyecto de Compose que se vigila; vacío, cualquiera |
+| `ANON_CHAT_URL` | `http://127.0.0.1:1234/v1` | Servidor del modelo de chat; solo direcciones locales |
+| `ANON_EMBEDDING_URL` | la de `ANON_CHAT_URL` | Servidor del modelo de embeddings |
+| `ANON_CHAT_MODEL` | `llama-3.2-1b-instruct` | Modelo que redacta las respuestas |
+| `ANON_EMBEDDING_MODEL` | `text-embedding-embeddinggemma-300m` | Modelo de embeddings |
+| `ANON_LLM_TIMEOUT` | `120` | Segundos máximos de espera a los modelos |
+| `ANON_RAG_MODO` | `rag` | `completo` envía toda la documentación (solo para comparar) |
+| `ANON_RAG_TOP_K` | `3` | Trozos que recibe el modelo |
+| `ANON_RAG_MIN_SIMILITUD` | `0.35` | Similitud mínima para usar un trozo |
+| `ANON_RAG_TEMPERATURA` | `0.15` | Aleatoriedad de la respuesta |
+| `ANON_RAG_MAX_TOKENS` | `350` | Longitud máxima de la respuesta |
+| `ANON_RAG_SEMILLA` | `42` | Semilla, para poder repetir resultados |
 | `FLASK_DEBUG` | `0` | Con `1` enciende el depurador. Nunca en producción |
 | `FLASK_HOST` | `127.0.0.1` | En qué interfaz escucha Flask |
 | `API_PROXY_TARGET` | `http://127.0.0.1:5000` | A dónde manda Vite las peticiones `/api` |
 | `HUGGING_FACE_API_KEY` | — | Token opcional de Hugging Face (llega como `HF_TOKEN`) |
 | `BIND_HOST` | `127.0.0.1` | Interfaz en la que Docker publica la web y la API |
 
-`HUGGING_FACE_API_KEY`, `BIND_HOST` y `ANON_ALLOWED_ORIGINS` se leen del `.env` (ver
-`.env.example`); el resto las fija `compose.yaml`.
+`HUGGING_FACE_API_KEY`, `BIND_HOST`, `ANON_ALLOWED_ORIGINS`, `ANON_CHAT_*`, `ANON_EMBEDDING_*` y
+`ANON_LLM_TIMEOUT` se leen del `.env` (ver `.env.example`). Las demás, incluidas las `ANON_RAG_*`,
+hay que añadirlas a `environment` del servicio `api` en `compose.yaml`.
 
 ---
 
@@ -1109,7 +1173,7 @@ nota en pantalla.
 
 ```bash
 python -m pytest    # backend
-npm test            # alineación del frontend (node:test, sin dependencias)
+npm test            # alineación y exportación del frontend (node:test, sin dependencias)
 ```
 
 84 tests de Python en `tests/test_backend.py`. Por áreas:
@@ -1139,6 +1203,10 @@ fallaban: entidades de varias palabras, espacios múltiples, firma eliminada, et
 puntuación pegada, palabras comunes y la prioridad entre métodos. Usan el `node:test` que trae
 Node, así que no añaden dependencias.
 
+`tests/test_chat.py` (19 tests) prueba el troceado, el índice, la búsqueda y las rutas del chat
+sin cargar los modelos. `tests/frontend/export.test.js` simula el DOM y comprueba que el JSON no
+lleva datos originales y que el PDF no pierde texto.
+
 `test_clave_secreta_se_crea_una_vez_con_permisos_restringidos` falla en Windows: comprueba
 permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 
@@ -1162,7 +1230,9 @@ permisos de archivo de Linux, que Windows no aplica. En Linux y en Docker pasa.
 | Auditoría sin datos personales | `audit.log_event` | Que el registro acabe siendo la fuga que querías evitar |
 | Depurador apagado | `backend.py` | Ejecución de código desde la página de error de Werkzeug |
 | Errores genéricos al cliente | `errors.register_error_handlers` | Enseñar rutas, versiones y trazas a quien provoque un fallo |
-| cAdvisor y Prometheus sin puertos | `compose.yaml` | Que cualquiera de la red lea las métricas de herramientas sin login |
+| Chat solo con servidores locales | `config.url_local` | Que las preguntas salgan de la máquina |
+| Exportar sin datos originales | `export.js` | Que con el JSON se pueda deshacer la anonimización |
+| cAdvisor, Prometheus y modelos sin puertos | `compose.yaml` | Que cualquiera de la red use herramientas sin login |
 | Sin socket de Docker en `api` | `compose.yaml` | Que un fallo en la web dé control sobre la máquina |
 
 ### Lo que falta para producción
@@ -1234,6 +1304,11 @@ escapan cosas y marca otras que no tocan. Solo se aplican las detecciones por en
 de certeza, y `PALABRAS_EXCLUIDAS` quita buena parte del ruido típico, pero esa lista es fija
 y hay que ir ampliándola conforme aparecen casos.
 
+### El chat de ayuda se equivoca
+
+Llama 3.2 1B es un modelo muy pequeño: a veces responde mal aunque reciba el trozo correcto de la
+documentación. Tampoco hay aviso si alguien edita `docs/ayuda/` y olvida volver a indexar.
+
 ### Constantes duplicadas entre el cliente y el servidor
 
 `MIN_CLAVE` y `ROLES` están copiados en `src/ui/admin.js` desde `server/config.py`, para poder
@@ -1252,41 +1327,44 @@ moverlo a algo compartido.
 
 ## 16. Tamaño de los archivos
 
-Contando todas las líneas de cada archivo, en la 4.2.1.
+Contando todas las líneas de cada archivo, en la 4.4.0.
 
 ### Backend
 
 | Archivo | Líneas |
 |---|---:|
-| `backend.py` | 52 |
+| `backend.py` | 54 |
 | `manage_users.py` | 109 |
 | `server/anonymizers.py` | 204 |
 | `server/audit.py` | 79 |
 | `server/auth.py` | 233 |
-| `server/config.py` | 98 |
+| `server/config.py` | 206 |
 | `server/errors.py` | 83 |
 | `server/models.py` | 22 |
 | `server/patterns.py` | 78 |
+| `server/rag.py` | 259 |
+| `server/rag_index.py` | 275 |
 | `server/resources.py` | 169 |
 | `server/routes_admin.py` | 129 |
 | `server/routes_anonymize.py` | 81 |
+| `server/routes_chat.py` | 46 |
 | `server/routes_lists.py` | 128 |
 | `server/stats.py` | 50 |
 | `server/storage.py` | 50 |
 | `server/users.py` | 166 |
 | `server/wordlists.py` | 112 |
-| **Total** | **1 843** |
+| **Total** | **2 533** |
 
 ### Frontend
 
 | Archivo | Líneas |
 |---|---:|
-| `src/main.js` | 20 |
+| `src/main.js` | 21 |
 | `src/api.js` | 80 |
-| `src/auth.js` | 150 |
+| `src/auth.js` | 154 |
 | `src/config.js` | 34 |
 | `src/dom.js` | 8 |
-| `src/export.js` | 89 |
+| `src/export.js` | 107 |
 | `src/pdf.js` | 83 |
 | `src/search.js` | 73 |
 | `src/state.js` | 25 |
@@ -1297,22 +1375,23 @@ Contando todas las líneas de cada archivo, en la 4.2.1.
 | `src/anonymize/run.js` | 73 |
 | `src/ui/admin.js` | 276 |
 | `src/ui/adminStats.js` | 74 |
+| `src/ui/chatbot.js` | 105 |
 | `src/ui/contextMenu.js` | 93 |
 | `src/ui/modals.js` | 110 |
 | `src/ui/resourceMonitor.js` | 191 |
 | `src/ui/settings.js` | 62 |
 | `src/ui/theme.js` | 41 |
 | `src/ui/toast.js` | 16 |
-| **Total JavaScript** | **1 807** |
-| `src/style.css` | 1 602 |
-| `index.html` | 404 |
+| **Total JavaScript** | **1 935** |
+| `src/style.css` | 1 714 |
+| `index.html` | 434 |
 
 ### Comparación con la V3
 
-| | V3 (3.0.0) | V4 (4.2.1) |
+| | V3 (3.0.0) | V4 (4.4.0) |
 |---|---:|---:|
-| `backend.py` | 608 | 52, más 1 682 repartidas en `server/` |
-| `main.js` | 847 | 20, más 1 787 repartidas en módulos |
-| `style.css` | 993 | 1 602 |
-| `index.html` | 282 | 404 |
-| Tests | 0 | 1 010 |
+| `backend.py` | 608 | 54, más 2 370 repartidas en `server/` |
+| `main.js` | 847 | 21, más 1 914 repartidas en módulos |
+| `style.css` | 993 | 1 714 |
+| `index.html` | 282 | 434 |
+| Tests | 0 | 1 332 |

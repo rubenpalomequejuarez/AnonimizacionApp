@@ -5,7 +5,7 @@ etiquetas como `[NOMBRE]` o `[DNI]`, de forma que el documento se pueda comparti
 incumplir el RGPD. Está hecha para la Consejería de Transformación Digital de la Junta de
 Andalucía.
 
-**Versión actual: 4.2.1** · [Registro de cambios](CHANGELOG.md) ·
+**Versión actual: 4.4.0** · [Registro de cambios](CHANGELOG.md) ·
 [Todas las versiones](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases) ·
 [Documentación técnica](docs/desarrollo.md)
 
@@ -17,6 +17,7 @@ Andalucía.
 - Pregunta entidad por entidad antes de anonimizar, y cualquier etiqueta se puede deshacer
   con un clic.
 - Exporta el resultado a PDF, TXT o JSON, o lo imprime.
+- Resuelve dudas de uso con un chat de ayuda que funciona con modelos locales.
 - Pide usuario y contraseña. Cada persona tiene sus propias palabras en el diccionario.
 - Los administradores gestionan las cuentas, ven estadísticas y el consumo de CPU y memoria
   de la aplicación desde la propia web.
@@ -26,7 +27,9 @@ Andalucía.
 
 | Versión | Fecha | Qué trae | Descarga |
 |---|---|---|---|
-| **4.2.1** | 03/12/2026 | Correcciones en la anonimización y en la gestión de errores | [v4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.1) |
+| **4.4.0** | 21/12/2026 | Chat de ayuda con modelos locales y correcciones al exportar | [v4.4.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.4.0) |
+| 4.3.0 | 15/12/2026 | Prototipo de chat sobre el PDF abierto. En rama aparte, no incluido en la 4.4.0 | [v4.3.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.3.0) |
+| 4.2.1 | 03/12/2026 | Correcciones en la anonimización y en la gestión de errores | [v4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.1) |
 | 4.2.0 | 01/12/2026 | Monitor de recursos y modelos de IA actualizados | [v4.2.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.0) |
 | 4.1.0 | 16/11/2026 | Panel de administración: usuarios y estadísticas | [v4.1.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.1.0) |
 | 4.0.0 | 12/11/2026 | Inicio de sesión, roles, auditoría, Docker y nueva arquitectura | [v4.0.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.0.0) |
@@ -39,7 +42,7 @@ registro de cambios.
 
 - **Con Docker (recomendado):** Docker Desktop.
 - **Sin Docker:** Python 3.10 o superior y Node.js 18 o superior.
-- Unos 4 GB de RAM libres para los modelos de IA; con 8 GB va holgado.
+- Unos 4 GB de RAM libres para los modelos de IA, más 1,5 GB para los del chat de ayuda.
 
 ## Instalación
 
@@ -49,10 +52,14 @@ registro de cambios.
 docker compose up -d --build
 ```
 
-Se levantan cuatro contenedores: `api` (Flask), `web` (Vite), `cadvisor` y `prometheus`.
+Se levantan seis contenedores: `api` (Flask), `web` (Vite), `cadvisor`, `prometheus` y los dos
+modelos del chat, `llm-chat` y `llm-embeddings`.
 La primera vez tarda bastante porque descarga PyTorch, Transformers y los modelos de IA; los
 modelos quedan en un volumen y las siguientes veces arranca mucho más rápido. La web no
 arranca hasta que la API ha cargado los modelos.
+
+Para que funcione el chat hay que crear su índice una vez (ver
+[Chat de ayuda](#chat-de-ayuda-guía-ia)). El resto de la aplicación no lo necesita.
 
 Si quieres cambiar algo de la configuración, copia `.env.example` como `.env` y edítalo.
 
@@ -118,6 +125,7 @@ botones de la cabecera son:
 | **Imprimir** | Imprime el resultado |
 | **Reiniciar** | Vuelve al estado inicial y descarta los cambios |
 | **Diccionario** | Muestra tus palabras guardadas y permite borrarlas |
+| **Guía IA** | Abre el chat de ayuda |
 | **Modo oscuro** | Cambia el tema; la preferencia se recuerda |
 | **Ajustes** | Elige los métodos de anonimización y los tipos de dato |
 | **Administración** | Solo para administradores (ver más abajo) |
@@ -235,8 +243,10 @@ base de datos vectorial: con unas decenas de fragmentos basta compararlos todos.
 | `ANON_RAG_MODO` | `rag` | `completo` envía toda la documentación (solo para comparar) |
 | `FLASK_DEBUG` | `0` | Con `1` activa el depurador. Nunca en producción |
 
-Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY` y `ANON_ALLOWED_ORIGINS` van en el `.env`;
-el resto las fija `compose.yaml`. Sin Docker, todas se definen como variables del sistema.
+Con Docker, `BIND_HOST`, `HUGGING_FACE_API_KEY`, `ANON_ALLOWED_ORIGINS`, `ANON_CHAT_*`,
+`ANON_EMBEDDING_*` y `ANON_LLM_TIMEOUT` van en el `.env`. Las demás, incluidas las `ANON_RAG_*`,
+hay que añadirlas a `environment` del servicio `api` en `compose.yaml`. Sin Docker, todas se
+definen como variables del sistema.
 
 Para usar la aplicación desde otros equipos de la red, pon en el `.env`
 `BIND_HOST=0.0.0.0` y añade a `ANON_ALLOWED_ORIGINS` la dirección con la que se entra (por
@@ -263,7 +273,7 @@ en `.gitignore`.
 ```bash
 pip install pytest
 python -m pytest    # backend
-npm test            # alineación del frontend, con Node
+npm test            # alineación y exportación del frontend, con Node
 ```
 
 Los del backend usan una carpeta temporal y un modelo falso, así que no tocan tus datos ni
@@ -280,6 +290,8 @@ extra.
   texto anonimizado sí se quita.
 - **La pestaña de palabras globales del panel está vacía.** Por ahora, para crear una palabra
   global hay que llamar a la API con `"global": true`.
+- **El chat de ayuda puede equivocarse.** Usa un modelo muy pequeño, que a veces responde mal
+  aunque la documentación sea correcta.
 
 ## Antes de llevarlo a producción
 
@@ -295,10 +307,11 @@ La configuración actual es para uso local. Para un servidor real faltaría:
 ```
 backend.py          arranque de la API
 manage_users.py     gestión de usuarios por consola
-server/             backend: sesión, usuarios, anonimización, rutas, monitor
+server/             backend: sesión, usuarios, anonimización, rutas, monitor, chat
 src/                frontend: visor, anonimización y panel de administración
 monitoring/         configuración de Prometheus
 tests/              tests de pytest y, en tests/frontend/, de Node
+docs/ayuda/         guía y preguntas frecuentes que usa el chat
 docs/desarrollo.md  documentación técnica
 ```
 

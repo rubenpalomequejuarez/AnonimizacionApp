@@ -6,13 +6,39 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 sigue [Versionado Semántico](https://semver.org/lang/es/): el primer número cambia cuando hay
 cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con correcciones.
 
-## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.3.0...HEAD)
+## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.4.0...HEAD)
+
+Nada todavía.
+
+## [4.4.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...v4.4.0) - 2026-12-21
+
+Chat de ayuda con modelos locales y correcciones en la exportación.
+
+El prototipo de la 4.3.0 quedó en la rama `feat/chatbot-ai`, sin integrar en `main`: **esta versión
+no incluye el chat sobre el PDF abierto**.
+
+### Añadido
+
+- Botón **Guía IA**: un chat que responde dudas sobre el uso de la aplicación a partir de la
+  guía de usuario y las preguntas frecuentes de `docs/ayuda/`. No lee el PDF abierto.
+- Dos servicios nuevos en Docker Compose, `llm-chat` (Llama 3.2 1B Instruct) y
+  `llm-embeddings` (EmbeddingGemma 300M), servidos con llama.cpp. No publican puertos. La
+  primera vez descargan unos 1,1 GB. Sin Docker se puede usar LM Studio.
+- Comando `python -m server.rag_index` para crear el índice de la documentación. **Hay que
+  ejecutarlo una vez después de instalar**: `rag_index.json` no está en el repositorio.
+- Rutas `GET /chat/status` y `POST /chat/message`, que piden sesión como el resto.
+- Variables `ANON_CHAT_*`, `ANON_EMBEDDING_*`, `ANON_LLM_TIMEOUT` y `ANON_RAG_*`.
+- Tests del chat y de la exportación.
 
 ### Seguridad
 
+- El chat solo admite servidores de modelos locales, y la auditoría no guarda el texto de las
+  preguntas ni de las respuestas.
 - El JSON exportado ya no contiene los datos originales, que permitían deshacer la
   anonimización. Desaparecen `reemplazo` y `palabras_excluidas_manualmente`; en su lugar,
-  `texto` contiene la etiqueta y `total_excluidas_manualmente`, solo el número.
+  `texto` contiene la etiqueta y `total_excluidas_manualmente`, solo el número. **Si algún
+  programa lee esos dos campos, hay que adaptarlo.** Los JSON exportados con versiones
+  anteriores sí llevan los datos originales: trátalos como documentos sin anonimizar.
 
 ### Corregido
 
