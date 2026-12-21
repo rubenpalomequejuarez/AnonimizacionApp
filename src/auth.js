@@ -2,6 +2,7 @@ import { state } from './state.js'
 import { fetchApiStatus, setUnauthorizedHandler } from './api.js'
 import { reiniciarVisor } from './pdf.js'
 import { actualizarVisibilidadAdmin, limpiarAdmin } from './ui/admin.js'
+import { limpiarChat } from './ui/chatbot.js'
 
 // ===========================================
 // LOGIN Y SESIÓN
@@ -18,6 +19,7 @@ const cajaError  = document.getElementById('login-error')
 const botonEnvio = document.getElementById('login-enviar')
 const chipUser   = document.getElementById('usuario-actual')
 
+// Se abren con style.display. El chat no está aquí: se abre con el atributo hidden y lo cierra limpiarChat().
 const MODALES = ['modal-revision', 'modal-diccionario', 'modal-ajustes', 'modal-admin']
 
 function mostrarClave(visible) {
@@ -53,6 +55,7 @@ function limpiarDatosLocales() {
   })
   document.getElementById('lista-diccionario').innerHTML = ''
   limpiarAdmin()
+  limpiarChat()
   state.usuario = null
 }
 
@@ -70,6 +73,7 @@ function mostrarLogin(mensaje = '') {
 // Guarda el usuario, actualiza el indicador de sesión y muestra la aplicación.
 function entrarEnApp(user) {
   state.usuario = user
+  chipUser.dataset.role = user.role
 
   chipUser.textContent = ''
   const nombre = document.createElement('span')

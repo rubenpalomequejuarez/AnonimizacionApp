@@ -13,6 +13,7 @@ import './ui/contextMenu.js'
 import './ui/modals.js'
 import './ui/settings.js'
 import './ui/admin.js'
+import './ui/chatbot.js'
 
 import { iniciarSesion } from './auth.js'
 
