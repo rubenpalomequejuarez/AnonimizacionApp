@@ -6,7 +6,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 sigue [Versionado Semántico](https://semver.org/lang/es/): el primer número cambia cuando hay
 cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con correcciones.
 
-## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...HEAD)
+## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.3.0...HEAD)
 
 ### Seguridad
 
@@ -18,6 +18,19 @@ cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con co
 
 - El PDF exportado perdía el texto que no cabía en la primera hoja (unas 44 líneas). Ahora
   ocupa todas las hojas necesarias.
+
+## [4.3.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...v4.3.0) - 2026-12-15
+
+Prototipo de chat sobre PDF. Sirvió como base para entender los fundamentos de la integración
+de IA (embeddings, búsqueda por similitud, modelos locales) antes de adaptarlos a lo que
+realmente se pedía. Versión inicial, antecesora de la 4.4.0.
+
+### Añadido
+
+- Chat que responde preguntas sobre el PDF cargado por el usuario, con consulta local sobre
+  su contenido.
+- Integración con Ollama en local y con Gemma 3 1B por defecto.
+- Chat integrado en el visor de PDF.
 
 ## [4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.0...v4.2.1) - 2026-12-03
 
