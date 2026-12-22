@@ -5,7 +5,7 @@ etiquetas como `[NOMBRE]` o `[DNI]`, de forma que el documento se pueda comparti
 incumplir el RGPD. Está hecha para la Consejería de Transformación Digital de la Junta de
 Andalucía.
 
-**Versión actual: 4.4.0** · [Registro de cambios](CHANGELOG.md) ·
+**Versión actual: 5.0.0** · [Registro de cambios](CHANGELOG.md) ·
 [Todas las versiones](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases) ·
 [Documentación técnica](docs/desarrollo.md)
 
@@ -27,7 +27,8 @@ Andalucía.
 
 | Versión | Fecha | Qué trae | Descarga |
 |---|---|---|---|
-| **4.4.0** | 21/12/2026 | Chat de ayuda con modelos locales y correcciones al exportar | [v4.4.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.4.0) |
+| **5.0.0** | 22/12/2026 | Versión final: el chat de ayuda pasa a usar Gemma 3 1B | [v5.0.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v5.0.0) |
+| 4.4.0 | 21/12/2026 | Chat de ayuda con modelos locales y correcciones al exportar | [v4.4.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.4.0) |
 | 4.3.0 | 15/12/2026 | Prototipo de chat sobre el PDF abierto. En rama aparte, no incluido en la 4.4.0 | [v4.3.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.3.0) |
 | 4.2.1 | 03/12/2026 | Correcciones en la anonimización y en la gestión de errores | [v4.2.1](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.1) |
 | 4.2.0 | 01/12/2026 | Monitor de recursos y modelos de IA actualizados | [v4.2.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/releases/tag/v4.2.0) |
@@ -198,7 +199,7 @@ El botón **Guía IA** abre un chat que responde dudas sobre el uso de la aplica
 de la documentación de `docs/ayuda/` (guía de usuario y preguntas frecuentes). Funciona con
 dos modelos locales, sin enviar nada fuera de la máquina:
 
-- **Llama 3.2 1B Instruct** (Q4_K_M) redacta las respuestas.
+- **Gemma 3 1B Instruct** (Q4_K_M) redacta las respuestas.
 - **EmbeddingGemma 300M** convierte la documentación y las preguntas en vectores para buscar
   los fragmentos relevantes.
 
@@ -208,7 +209,8 @@ nada: la primera vez descargan los modelos (unos 1,1 GB) al volumen `llm_models`
 `docker compose ps` se ve cuándo están `healthy`.
 
 **Sin Docker** se puede usar [LM Studio](https://lmstudio.ai) con los dos modelos descargados
-y su servidor iniciado en el puerto 1234 (es la configuración por defecto).
+y su servidor iniciado en el puerto 1234 (es la configuración por defecto). El identificador de
+cada modelo en LM Studio tiene que coincidir con `ANON_CHAT_MODEL` y `ANON_EMBEDDING_MODEL`.
 
 Después, crea el índice:
 
@@ -236,7 +238,7 @@ base de datos vectorial: con unas decenas de fragmentos basta compararlos todos.
 | `ANON_CHAT_URL` | `http://127.0.0.1:1234/v1` (Docker: `http://llm-chat:8080/v1`) | Servidor del modelo de chat. Solo se admiten direcciones locales |
 | `ANON_EMBEDDING_URL` | la de `ANON_CHAT_URL` (Docker: `http://llm-embeddings:8080/v1`) | Servidor del modelo de embeddings |
 | `ANON_EMBEDDING_MODEL` | `text-embedding-embeddinggemma-300m` | Modelo de embeddings, para indexar y buscar |
-| `ANON_CHAT_MODEL` | `llama-3.2-1b-instruct` | Modelo que redacta las respuestas del chat |
+| `ANON_CHAT_MODEL` | `gemma3:1b` | Modelo que redacta las respuestas del chat |
 | `ANON_LLM_TIMEOUT` | `120` | Segundos máximos de espera al servidor de modelos |
 | `ANON_RAG_TOP_K` | `3` | Trozos de documentación que recibe el modelo |
 | `ANON_RAG_MIN_SIMILITUD` | `0.35` | Similitud mínima para usar un trozo; por debajo, no se llama al modelo |
