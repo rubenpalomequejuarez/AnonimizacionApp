@@ -125,7 +125,7 @@ def url_local(url, variable="ANON_CHAT_URL"):
 RAG_CHAT_URL        = url_local(os.environ.get("ANON_CHAT_URL", "http://127.0.0.1:1234/v1"))
 RAG_EMBEDDING_URL   = url_local(os.environ.get("ANON_EMBEDDING_URL") or RAG_CHAT_URL, "ANON_EMBEDDING_URL")
 # Identificadores tal como los devuelve el servidor en GET /v1/models (en llama.cpp, --alias).
-RAG_CHAT_MODEL      = os.environ.get("ANON_CHAT_MODEL", "llama-3.2-1b-instruct")
+RAG_CHAT_MODEL      = os.environ.get("ANON_CHAT_MODEL", "gemma3:1b")
 RAG_EMBEDDING_MODEL = os.environ.get("ANON_EMBEDDING_MODEL", "text-embedding-embeddinggemma-300m")
 RAG_TIMEOUT         = int(os.environ.get("ANON_LLM_TIMEOUT", "120"))   # segundos
 

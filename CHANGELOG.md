@@ -6,9 +6,26 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 sigue [Versionado Semántico](https://semver.org/lang/es/): el primer número cambia cuando hay
 cambios incompatibles, el segundo con funcionalidades nuevas y el tercero con correcciones.
 
-## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.4.0...HEAD)
+## [Sin publicar](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v5.0.0...HEAD)
 
 Nada todavía.
+
+## [5.0.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.4.0...v5.0.0) - 2026-12-22
+
+Versión final del proyecto. El cambio de número marca el cierre: no hay cambios incompatibles
+con la 4.4.0.
+
+### Cambiado
+
+- El chat de ayuda redacta las respuestas con **Gemma 3 1B** (`gemma3:1b`), el modelo que ya usó
+  el prototipo de la 4.3.0, en lugar de Llama 3.2 1B. Lo sigue sirviendo llama.cpp, y el modelo
+  de embeddings no cambia.
+
+### Al actualizar
+
+- Si tienes un `.env` con `ANON_CHAT_MODEL=llama-3.2-1b-instruct`, cámbialo por `gemma3:1b`.
+- Ejecuta `docker compose up -d`: la primera vez descarga el modelo nuevo.
+- No hace falta volver a crear el índice del chat.
 
 ## [4.4.0](https://github.com/rubenpalomequejuarez/AnonimizacionApp/compare/v4.2.1...v4.4.0) - 2026-12-21
 

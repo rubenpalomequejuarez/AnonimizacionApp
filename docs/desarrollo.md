@@ -1,6 +1,6 @@
 # Documentación técnica
 
-Versión **4.4.0**. Este documento explica cómo está montada la aplicación por dentro, para
+Versión **5.0.0**. Este documento explica cómo está montada la aplicación por dentro, para
 quien tenga que mantenerla o ampliarla. La instalación y el uso están en el
 [README](../README.md), y la lista de cambios de cada versión en el
 [CHANGELOG](../CHANGELOG.md).
@@ -52,7 +52,7 @@ Lo que se usa:
 | Detección de entidades | PyTorch 2.15, Transformers 5.23 (`BSC-LT/roberta_model_for_anonimization`) y spaCy 3.8 (`es_core_news_lg`) |
 | Sesiones | Cookie firmada de Flask, contraseñas con los hashes de Werkzeug |
 | Estilos | CSS a mano, con variables propias y sin frameworks |
-| Chat de ayuda | llama.cpp con Llama 3.2 1B Instruct y EmbeddingGemma 300M |
+| Chat de ayuda | llama.cpp con Gemma 3 1B Instruct (`gemma3:1b`) y EmbeddingGemma 300M |
 | Despliegue | Docker Compose: API, web, los dos modelos del chat, cAdvisor y Prometheus |
 | Monitorización | cAdvisor 0.61 y Prometheus 3.5 (LTS) |
 | Tests | pytest para el backend y `node:test` para la alineación y la exportación del frontend |
@@ -700,7 +700,7 @@ vectorial:
    vector y todo se guarda en `rag_index.json`.
 2. **Buscar.** Se calcula el vector de la pregunta y se compara con todos los trozos (similitud
    coseno). Con unas decenas de trozos no hace falta nada más.
-3. **Responder.** Los 3 más parecidos (`ANON_RAG_TOP_K`) se envían como contexto a Llama 3.2 1B.
+3. **Responder.** Los 3 más parecidos (`ANON_RAG_TOP_K`) se envían como contexto a Gemma 3 1B.
    Si ninguno llega a 0,35 (`ANON_RAG_MIN_SIMILITUD`) no se llama al modelo y se contesta que no
    hay información.
 
@@ -708,6 +708,9 @@ Lo que conviene saber para mantenerlo:
 
 - **Al cambiar `docs/ayuda/` o el modelo de embeddings hay que volver a indexar.** No hace falta
   reiniciar: el backend relee el índice cuando cambia el archivo.
+- **Al cambiar solo el modelo de chat no hay que volver a indexar**: los vectores son del modelo
+  de embeddings. Hay que cambiar `-hf` y `--alias` de `llm-chat` y `ANON_CHAT_MODEL`. En la 5.0.0
+  se pasó así de Llama 3.2 1B a Gemma 3 1B.
 - **Para calibrar el umbral**, `python -m server.rag_index buscar "pregunta"` muestra las
   similitudes.
 - **Solo servidores locales.** `url_local()` de `config.py` impide arrancar si la dirección
@@ -1148,7 +1151,7 @@ nota en pantalla.
 | `ANON_COMPOSE_PROJECT` | — | Proyecto de Compose que se vigila; vacío, cualquiera |
 | `ANON_CHAT_URL` | `http://127.0.0.1:1234/v1` | Servidor del modelo de chat; solo direcciones locales |
 | `ANON_EMBEDDING_URL` | la de `ANON_CHAT_URL` | Servidor del modelo de embeddings |
-| `ANON_CHAT_MODEL` | `llama-3.2-1b-instruct` | Modelo que redacta las respuestas |
+| `ANON_CHAT_MODEL` | `gemma3:1b` | Modelo que redacta las respuestas |
 | `ANON_EMBEDDING_MODEL` | `text-embedding-embeddinggemma-300m` | Modelo de embeddings |
 | `ANON_LLM_TIMEOUT` | `120` | Segundos máximos de espera a los modelos |
 | `ANON_RAG_MODO` | `rag` | `completo` envía toda la documentación (solo para comparar) |
@@ -1306,7 +1309,7 @@ y hay que ir ampliándola conforme aparecen casos.
 
 ### El chat de ayuda se equivoca
 
-Llama 3.2 1B es un modelo muy pequeño: a veces responde mal aunque reciba el trozo correcto de la
+Gemma 3 1B es un modelo muy pequeño: a veces responde mal aunque reciba el trozo correcto de la
 documentación. Tampoco hay aviso si alguien edita `docs/ayuda/` y olvida volver a indexar.
 
 ### Constantes duplicadas entre el cliente y el servidor
@@ -1327,7 +1330,7 @@ moverlo a algo compartido.
 
 ## 16. Tamaño de los archivos
 
-Contando todas las líneas de cada archivo, en la 4.4.0.
+Contando todas las líneas de cada archivo, en la 5.0.0.
 
 ### Backend
 
@@ -1388,7 +1391,7 @@ Contando todas las líneas de cada archivo, en la 4.4.0.
 
 ### Comparación con la V3
 
-| | V3 (3.0.0) | V4 (4.4.0) |
+| | V3 (3.0.0) | V5 (5.0.0) |
 |---|---:|---:|
 | `backend.py` | 608 | 54, más 2 370 repartidas en `server/` |
 | `main.js` | 847 | 21, más 1 914 repartidas en módulos |
